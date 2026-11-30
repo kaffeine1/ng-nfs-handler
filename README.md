@@ -11,7 +11,7 @@ Verified on a Vampire V4 with Roadshow, in Amiberry, on an
 AmigaOne X5000 (AmigaOS 4.1 FE, clib4), on a Mac mini G4 (MorphOS 3.21) and
 on ApolloOS (AROS 68k) on a Vampire V4.
 Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
-[Building](#building).
+[Native AROS](#native-aros) and [Building](#building).
 
 ## Features
 
@@ -31,6 +31,21 @@ Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
 
 User documentation: [doc/nfs-handler.txt](doc/nfs-handler.txt) (English),
 [doc/nfs-handler.it.txt](doc/nfs-handler.it.txt) (Italiano).
+
+## Native AROS
+
+The handler built from this tree running on native AROS in QEMU, with a macOS
+NFS export as the server. A Shell mounts the volume, runs `Info` and `List`,
+reads a file, writes a new one and copies a file on the server. Wanderer then
+opens the new drawer. The copies match the originals byte for byte (`cmp` on
+the server). The aarch64 machine (an emulated Raspberry Pi 3) has no real-time
+clock, so its dates show as 1978.
+
+| | Shell | Wanderer |
+|---|---|---|
+| i386 (ABIv0) | ![i386 Shell](doc/screenshots/aros-i386-shell.png) | ![i386 Wanderer](doc/screenshots/aros-i386-wanderer.png) |
+| x86_64 (ABIv11) | ![x86_64 Shell](doc/screenshots/aros-x86_64-shell.png) | ![x86_64 Wanderer](doc/screenshots/aros-x86_64-wanderer.png) |
+| aarch64 | ![aarch64 Shell](doc/screenshots/aros-aarch64-shell.png) | ![aarch64 Wanderer](doc/screenshots/aros-aarch64-wanderer.png) |
 
 ## Building
 
