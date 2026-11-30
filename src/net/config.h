@@ -24,6 +24,14 @@
 /* NON definiti di proposito: HAVE_MULTITHREADING, HAVE_LIBKRB5, HAVE_TLS,
  * HAVE_RDMA, HAVE_NFS4_2, HAVE_POLL_H (usiamo il nostro poll su WaitSelect) */
 
+/* AROS: sys/socket.h ha gia' struct sockaddr_storage negli SDK recenti
+ * (x86_64, aarch64), non in quello i386 ABIv0 */
+#if defined(__AROS__) && defined(__has_include)
+#if __has_include(<sys/_sockaddr_storage.h>)
+#define HAVE_SOCKADDR_STORAGE 1
+#endif
+#endif
+
 /* evita i prototipi di arpa/inet.h che collidono con le inline di bsdsocket */
 #define __NO_NET_API         1
 

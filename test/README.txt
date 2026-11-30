@@ -16,6 +16,8 @@ edit them for your network. The scripts write their results to NGNFS:build/.
   m3/   write tests (create, rename, protect, delete)
   perf/ timing tests
   real/ functional + timing tests for real hardware (log in RAM:)
+  aros/ AROS: 68k with the OS3 binary (func68k, diag68k) and native builds
+        (func-native.script ARCH, handler installed in L:)
 
 The read tests expect a small tree on the export: Readme.txt (mode 0444),
 MAIUSCOLO.TXT, dir1/sub/file.bin (307201 bytes), a symlink link_a_dir1 ->

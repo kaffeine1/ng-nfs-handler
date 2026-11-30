@@ -1,6 +1,6 @@
 # NG-nfs-handler
 
-NFSv3 client filesystem handler for AmigaOS, MorphOS and AROS 68k. It mounts NFS exports (e.g. from
+NFSv3 client filesystem handler for AmigaOS, MorphOS and AROS (68k, i386, x86_64, aarch64). It mounts NFS exports (e.g. from
 a Linux server) as a normal AmigaDOS volume: put `nfs-handler` in `L:`, mount
 it with a mountlist, unmount it with `NFSDismount` (AmigaOS 3.x, MorphOS) or
 `C:Dismount` (AmigaOS 4.1).
@@ -9,7 +9,9 @@ it with a mountlist, unmount it with `NFSDismount` (AmigaOS 3.x, MorphOS) or
 68k / ApolloOS (with the AmigaOS 3.x binary).
 Verified on a Vampire V4 with Roadshow, in Amiberry, on an
 AmigaOne X5000 (AmigaOS 4.1 FE, clib4), on a Mac mini G4 (MorphOS 3.21) and
-on ApolloOS (AROS 68k) on a Vampire V4. A native port to AROS i386 is planned.
+on ApolloOS (AROS 68k) on a Vampire V4.
+Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
+[Building](#building).
 
 ## Features
 
@@ -37,10 +39,18 @@ Cross-compiled on Linux. AmigaOS 3.x: [bebbo's amiga-gcc](https://github.com/beb
 AmigaOS 4.1: adtools ppc-amigaos-gcc with the clib4 SDK, set `OS4_SDK` if needed.
 MorphOS: ppc-morphos-gcc built from [AmigaPorts](https://github.com/AmigaPorts/ppc-morphos-gcc)
 with the official SDK, set `MOS_PREFIX` if it is not in `/opt/ppc-morphos`.
+AROS (native): the `<arch>-aros-gcc` crosstools made by an AROS build, with
+`AROS_ARCH` = `i386`, `x86_64` or `aarch64`. `AROS_TOOLCHAIN` is the directory
+of the compiler (if it is not in the `PATH`), `AROS_SDK` the `Development`
+(or `Developer`) drawer of the AROS release the handler will run on: the
+SDK must match the system (ABIv0 for i386, ABIv11 for x86_64), mixing them
+gives wrong library calls.
 
     make                       # build/os3/: nfs-handler, NFSDismount, nfsls, NotifyTest
     make PLATFORM=os4 handler  # build/os4/nfs-handler
     make PLATFORM=mos handler  # build/mos/nfs-handler
+    make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=/path/to/AROS/Development handler
+                               # build/aros-x86_64/nfs-handler (also i386, aarch64)
     make dist                  # build/NG-nfs-handler.lha: OS3, OS4, MorphOS binaries, docs, sources
 
 ## Layout
@@ -48,7 +58,7 @@ with the official SDK, set `MOS_PREFIX` if it is not in `/opt/ppc-morphos`.
 | Path | Content |
 |------|---------|
 | `src/dos/` | the handler: DOS packet loop, locks, files, notify, reconnection |
-| `src/platform/` | per-system layer: startup, libc, timer, DosList (`os3/`, `os4/`, `mos/`) |
+| `src/platform/` | per-system layer: startup, libc, timer, DosList (`os3/`, `os4/`, `mos/`, `aros/`) |
 | `src/net/` | `config.h` and `aros_compat.h`: libnfs on bsdsocket.library (poll, getaddrinfo, fcntl, readv/writev) |
 | `src/libc/` | minimal libc used by the handler |
 | `libnfs/` | libnfs 8.1.0, unmodified (see `libnfs/VENDOR.txt`) |

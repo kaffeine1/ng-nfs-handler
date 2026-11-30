@@ -1,0 +1,75 @@
+.KEY arch/A
+; Prova funzionale su AROS nativo (i386, x86_64, aarch64): Execute func-native.script ARCH
+; Handler in L:, mountlist in test/aros/local/NFSN (fuori da git) o test/aros/NFSN.
+; Richiede Assign NGNFS: (vedi test/README.txt). Scrive nella cartella aros-ARCH
+; dell'export. Risultati in RAM:func-out.txt, log dell'handler in RAM:nfs.log
+FailAt 21
+Set O RAM:func-out.txt
+Set D NAS:aros-<arch>
+Delete RAM:nfs.log RAM:rt ALL QUIET >NIL:
+MakeDir RAM:rt
+Echo "== versioni" >$O
+Version >>$O
+Version bsdsocket.library >>$O
+Version L:nfs-handler >>$O
+Echo "== mount" >>$O
+If EXISTS NGNFS:test/aros/local/NFSN
+  Mount NGNFS:test/aros/local/NFSN >>$O
+Else
+  Mount NGNFS:test/aros/NFSN >>$O
+EndIf
+Echo "rc=$RC" >>$O
+Wait 2
+Echo "== lettura" >>$O
+Info NAS: >>$O
+Echo "rc=$RC" >>$O
+List NAS: >>$O
+Echo "rc=$RC" >>$O
+Type NAS:Readme.txt >>$O
+Echo "== nome senza maiuscole/minuscole" >>$O
+Type nas:readme.TXT >>$O
+Echo "rc=$RC" >>$O
+List NAS:dir1 >>$O
+Echo "== copia di file.bin dal server" >>$O
+Date >>$O
+Copy NAS:dir1/sub/file.bin RAM:rt/ >>$O
+Echo "rc=$RC" >>$O
+Date >>$O
+List RAM:rt/file.bin >>$O
+Echo "== scrittura in $D" >>$O
+Delete $D ALL FORCE QUIET >NIL:
+MakeDir $D >>$O
+Echo "rc=$RC" >>$O
+Echo "prima riga" >$D/nuovo.txt
+Echo >>$D/nuovo.txt "seconda riga"
+Type $D/nuovo.txt >>$O
+Echo "== copia di file.bin verso il server" >>$O
+Date >>$O
+Copy RAM:rt/file.bin $D/copia.bin >>$O
+Echo "rc=$RC" >>$O
+Date >>$O
+MakeDir $D/NuovaDir >>$O
+Rename $D/nuovo.txt $D/NuovaDir/rinominato.txt >>$O
+Echo "rename rc=$RC" >>$O
+Copy NGNFS:test/aros/func-native.script $D/NuovaDir/temp.txt >>$O
+Rename $D/NuovaDir/temp.txt $D/NuovaDir/altro.txt >>$O
+Echo "rename 2 rc=$RC" >>$O
+Protect $D/NuovaDir/rinominato.txt w SUB >>$O
+Echo "protect rc=$RC" >>$O
+SetDate $D/NuovaDir/altro.txt 01-Jan-20 >>$O
+Echo "setdate rc=$RC" >>$O
+List $D ALL >>$O
+List $D/#?.bin >>$O
+Echo "== assign su sottocartella" >>$O
+Assign NGTEST: $D/NuovaDir >>$O
+List NGTEST: >>$O
+List NGTEST:/ >>$O
+Assign NGTEST: REMOVE >>$O
+Echo "== cancellazione" >>$O
+Delete $D/NuovaDir ALL FORCE QUIET >>$O
+Echo "rc=$RC" >>$O
+List $D >>$O
+Echo "== device e processi" >>$O
+Assign DEVICES >>$O
+Status >>$O
+Echo "== FINE" >>$O

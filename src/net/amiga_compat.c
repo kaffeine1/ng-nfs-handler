@@ -22,8 +22,16 @@
 #include <utility/tagitem.h>
 
 struct Library *SocketBase = NULL;
+#ifdef __AROS__
+/* AROS: h_errno e' una macro che chiede il puntatore allo stack
+ * (netdb.h): la variabile e' nostra e il suo indirizzo va allo stack */
+static int amiga_h_errno = 0;
+#define H_ERRNO_PTR &amiga_h_errno
+#else
 #ifndef __MORPHOS__
 int h_errno = 0;                  /* MorphOS: macro, vedi minilibc.c */
+#endif
+#define H_ERRNO_PTR &h_errno
 #endif
 
 /* ------------------------------------------------------------------ init */
@@ -34,9 +42,15 @@ int amiga_socket_init(void)
     SocketBase = OpenLibrary((CONST_STRPTR)"bsdsocket.library", 3);
     if (!SocketBase) return -1;
     /* errno della libc = errno dello stack */
-    SocketBaseTags(SBTM_SETVAL(SBTC_ERRNOLONGPTR), (ULONG)&errno,
-                   SBTM_SETVAL(SBTC_HERRNOLONGPTR), (ULONG)&h_errno,
+#ifdef __AROS__
+    SocketBaseTags(SBTM_SETVAL(SBTC_ERRNOLONGPTR), (IPTR)&errno,
+                   SBTM_SETVAL(SBTC_HERRNOLONGPTR), (IPTR)H_ERRNO_PTR,
                    TAG_DONE);
+#else
+    SocketBaseTags(SBTM_SETVAL(SBTC_ERRNOLONGPTR), (ULONG)&errno,
+                   SBTM_SETVAL(SBTC_HERRNOLONGPTR), (ULONG)H_ERRNO_PTR,
+                   TAG_DONE);
+#endif
     return 0;
 }
 

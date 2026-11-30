@@ -55,6 +55,15 @@ static const unsigned char mini_ctype[257] = {
     0x00,
 };
 const unsigned char *_ctype_ = mini_ctype;
+#elif defined(__AROS__)
+/* AROS: errno.h ne fa una macro su ___geterrnoptr() (crt.library, ABIv0 e
+ * ABIv11) o su __stdc_geterrnoptr() (stdc.library, AROS principale, aarch64);
+ * senza la libc le forniamo qui */
+#undef errno
+static int mini_errno;
+int *___geterrnoptr(void)     { return &mini_errno; }
+int *__stdc_geterrnoptr(void) { return &mini_errno; }
+#define errno mini_errno
 #else
 int errno;
 #endif
@@ -64,13 +73,25 @@ int errno;
 static APTR mem_pool;
 
 /* Header di 8 byte davanti a ogni blocco: dimensione utile (per realloc/free)
- * e allineamento a 8 dei dati. */
+ * e allineamento a 8 dei dati (16 byte e allineamento a 16 su AROS a 64 bit). */
+#if defined(__x86_64__) || defined(__aarch64__)
+/* AROS a 64 bit: gcc presume malloc() allineata a 16 (SSE/NEON) */
+struct mhdr { ULONG size; ULONG magic; ULONG pad[2]; };
+#else
 struct mhdr { ULONG size; ULONG magic; };
+#endif
 #define MAGIC 0x4E465321UL      /* 'NFS!' */
+
+#ifdef __AROS__
+static void mini_ctype_init(void);
+#endif
 
 int mini_init(void)
 {
     if (mem_pool) return 0;
+#ifdef __AROS__
+    mini_ctype_init();
+#endif
     /* MEMF_PUBLIC: lock e FileInfoBlock vengono letti anche da altri task */
     mem_pool = CreatePool(MEMF_PUBLIC, 32768, 8192);
     return mem_pool ? 0 : -1;
@@ -457,7 +478,7 @@ long time(long *t)
 
 int getuid(void)  { return 0; }
 int getgid(void)  { return 0; }
-int getpid(void)  { return (int)(ULONG)FindTask(NULL); }
+int getpid(void)  { return (int)(long)FindTask(NULL); }
 int pipe(int fd[2]) { (void)fd; errno = 78; return -1; }
 int dup2(int a, int b) { (void)a; (void)b; errno = 78; return -1; }
 
@@ -470,6 +491,49 @@ void __assert_func(const char *file, int line, const char *func, const char *exp
     /* Non possiamo uscire dall'handler: fermiamo il task senza crash */
     Wait(0);
 }
+
+#ifdef __AROS__
+/* assert() di AROS: __assert(espressione, file, riga) */
+void __assert(const char *expr, const char *file, unsigned int line)
+{
+    __assert_func(file, (int)line, "", expr);
+}
+
+/* ctype di AROS (isdigit & c.): inline su __ctype_b_ptr e compagni, tabelle
+ * di crt.library; qui solo ASCII, riempite da mini_ctype_init() */
+static unsigned short mini_ctype_b[256];
+static unsigned char  mini_ctype_up[256], mini_ctype_lo[256];
+static const unsigned short *mini_ctype_b_p = mini_ctype_b;
+static const unsigned char  *mini_ctype_up_p = mini_ctype_up;
+static const unsigned char  *mini_ctype_lo_p = mini_ctype_lo;
+const unsigned short int * const * const __ctype_b_ptr = &mini_ctype_b_p;
+const unsigned char * const * const __ctype_toupper_ptr = &mini_ctype_up_p;
+const unsigned char * const * const __ctype_tolower_ptr = &mini_ctype_lo_p;
+
+static void mini_ctype_init(void)
+{
+    int c;
+    for (c = 0; c < 256; c++) {
+        unsigned short f = 0;
+        int up = c >= 'A' && c <= 'Z', lo = c >= 'a' && c <= 'z';
+        int di = c >= '0' && c <= '9';
+        if (up) f |= 0x0001 | 0x0004;                   /* _ISupper _ISalpha */
+        if (lo) f |= 0x0002 | 0x0004;                   /* _ISlower _ISalpha */
+        if (di) f |= 0x0008;                            /* _ISdigit */
+        if (di || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+            f |= 0x0010;                                /* _ISxdigit */
+        if (c == ' ' || (c >= 9 && c <= 13)) f |= 0x0020; /* _ISspace */
+        if (c >= 32 && c <= 126) f |= 0x0040;           /* _ISprint */
+        if (c > 32 && c <= 126) f |= 0x0080;            /* _ISgraph */
+        if (c == ' ' || c == 9) f |= 0x0100;            /* _ISblank */
+        if (c < 32 || c == 127) f |= 0x0200;            /* _IScntrl */
+        if (c > 32 && c <= 126 && !up && !lo && !di) f |= 0x0400; /* _ISpunct */
+        mini_ctype_b[c]  = f;
+        mini_ctype_up[c] = lo ? c - 32 : c;
+        mini_ctype_lo[c] = up ? c + 32 : c;
+    }
+}
+#endif
 
 #ifdef __MORPHOS__
 /* assert() di libnix MorphOS: __eprintf(formato, file, riga, espressione) */

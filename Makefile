@@ -9,8 +9,10 @@
 #
 #   make PLATFORM=mos handler -> build/mos/nfs-handler (MorphOS)
 #
-# Piattaforme previste: os3 | os4 | mos | aros
-# Implementate: os3, os4, mos.
+#   make PLATFORM=aros AROS_ARCH=x86_64 handler -> build/aros-x86_64/nfs-handler
+#        (AROS_ARCH = i386 | x86_64 | aarch64; vedi AROS_TOOLCHAIN e AROS_SDK)
+#
+# Piattaforme: os3 | os4 | mos | aros
 
 PLATFORM ?= os3
 .DEFAULT_GOAL := all
@@ -70,7 +72,26 @@ COMPAT_SRC  := src/net/amiga_compat.c
 OPTFLAGS    := -O2 -noixemul -fno-toplevel-reorder -DUSE_INLINE_STDARG
 endif
 ifeq ($(PLATFORM),aros)
-$(error PLATFORM=aros non ancora implementato)
+# AROS nativo: AROS_ARCH = i386 (ABIv0) | x86_64 (ABIv11) | aarch64 (Raspberry Pi).
+# Compilatore: <arch>-aros-gcc dei crosstools di AROS, dal PATH oppure da
+# AROS_TOOLCHAIN (cartella che lo contiene, direttamente o in bin/).
+# SDK: AROS_SDK = cartella Development (o Developer) della stessa versione di
+# AROS su cui gira l'handler; vuota = sysroot predefinito del compilatore.
+# Come OS3: niente startup code ne' libc nell'handler, minilibc; l'ingresso
+# e' nella sezione .aros.startup di plat_aros.c.
+AROS_ARCH      ?= x86_64
+AROS_TOOLCHAIN ?=
+AROS_SDK       ?=
+BUILD       := build/aros-$(AROS_ARCH)
+AROS_TOOL    = $(firstword $(wildcard $(AROS_TOOLCHAIN)/bin/$(AROS_ARCH)-aros-$(1) \
+                                      $(AROS_TOOLCHAIN)/$(AROS_ARCH)-aros-$(1)) \
+                           $(AROS_ARCH)-aros-$(1))
+CC          := $(call AROS_TOOL,gcc)
+AR          := $(call AROS_TOOL,ar)
+CPUFLAGS    := $(if $(AROS_SDK),--sysroot=$(AROS_SDK))
+COMPAT_DIR  := src/net
+COMPAT_SRC  := src/net/amiga_compat.c
+OPTFLAGS    := -O2 $(CPUFLAGS)
 endif
 
 # ---------------------------------------------------------------- target --
@@ -99,7 +120,7 @@ $(BUILD)/libnfs.a: $(LIBNFS_OBJ)
 ifeq ($(PLATFORM),os3)
 all: pktlog nfsdismount nfsls handler notifytest
 else
-# OS4 e MorphOS: gli strumenti esistono solo per OS3
+# OS4, MorphOS e AROS: gli strumenti esistono solo per OS3
 all: handler
 endif
 
@@ -121,6 +142,10 @@ HANDLER_OBJ := $(BUILD)/obj/$(PLAT_DIR)/plat_$(PLATFORM).o \
                $(BUILD)/obj/src/dos/nfs-handler.o
 else ifeq ($(PLATFORM),mos)
 # plat_mos.o per primo: __start e' la sua prima funzione
+HANDLER_OBJ := $(BUILD)/obj/$(PLAT_DIR)/plat_$(PLATFORM).o \
+               $(BUILD)/obj/src/dos/nfs-handler.o
+else ifeq ($(PLATFORM),aros)
+# AROS: l'ingresso e' nella sezione .aros.startup, l'ordine non conta
 HANDLER_OBJ := $(BUILD)/obj/$(PLAT_DIR)/plat_$(PLATFORM).o \
                $(BUILD)/obj/src/dos/nfs-handler.o
 else
@@ -147,7 +172,7 @@ $(BUILD)/obj/$(PLAT_DIR)/plat_$(PLATFORM).o: $(PLAT_DIR)/plat_$(PLATFORM).c $(HA
 # minilibc: niente builtin/trasformazioni in memset/memcpy (ricorsione!)
 $(BUILD)/obj/src/libc/minilibc.o: src/libc/minilibc.c src/libc/minilibc.h
 	@mkdir -p $(dir $@)
-	$(CC) -Os $(CPUFLAGS) -noixemul -fomit-frame-pointer -ffreestanding -fno-builtin \
+	$(CC) -Os $(CPUFLAGS) $(if $(filter aros,$(PLATFORM)),,-noixemul) -fomit-frame-pointer -ffreestanding -fno-builtin \
 	      -fno-tree-loop-distribute-patterns -Isrc/libc -Wall -c $< -o $@
 
 handler: $(BUILD)/nfs-handler
@@ -160,6 +185,10 @@ else ifeq ($(PLATFORM),mos)
 $(BUILD)/nfs-handler: $(HANDLER_OBJ) $(BUILD)/obj/src/libc/minilibc.o $(BUILD)/libnfs.a
 	$(CC) -noixemul -nostartfiles -nostdlib -o $@ \
 	      $(HANDLER_OBJ) $(BUILD)/libnfs.a $(BUILD)/obj/src/libc/minilibc.o -labox -lgcc
+else ifeq ($(PLATFORM),aros)
+$(BUILD)/nfs-handler: $(HANDLER_OBJ) $(BUILD)/obj/src/libc/minilibc.o $(BUILD)/libnfs.a
+	$(CC) $(CPUFLAGS) -nostartfiles -nostdlib -o $@ \
+	      $(HANDLER_OBJ) $(BUILD)/libnfs.a $(BUILD)/obj/src/libc/minilibc.o -lgcc
 else
 # start.o DEVE essere il primo oggetto
 $(BUILD)/nfs-handler: $(HANDLER_OBJ) $(BUILD)/obj/src/libc/minilibc.o $(BUILD)/libnfs.a

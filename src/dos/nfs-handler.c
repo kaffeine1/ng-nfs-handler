@@ -39,7 +39,7 @@
 #include <proto/dos.h>
 #include <stdarg.h>
 #include <stdint.h>
-#ifdef __MORPHOS__
+#if defined(__MORPHOS__) || defined(__AROS__)
 long strtol(const char *s, char **end, int base);   /* minilibc; stdlib.h
                                    di libnix dichiara anche devname() */
 #endif
@@ -284,16 +284,32 @@ static void assert_hook(const char *file, int line, const char *expr)
 
 static void bstr2c(BSTR b, char *out, ULONG max)
 {
+#ifdef __AROS__
+    /* AROS non-68k (AROS_FAST_BSTR): le BSTR sono stringhe C, senza il byte
+     * di lunghezza; le macro di dos/bptr.h valgono per entrambi i formati.
+     * (I nomi nella FileInfoBlock invece restano BCPL: li converte il DOS.) */
+    UBYTE *p = b ? (UBYTE *)AROS_BSTR_ADDR(b) : NULL;
+    ULONG n, i;
+    if (!p) { out[0] = 0; return; }
+#ifdef AROS_FAST_BSTR
+    n = strlen((const char *)p);
+#else
+    n = AROS_BSTR_strlen(b);
+#endif
+    if (n > max - 1) n = max - 1;
+    for (i = 0; i < n; i++) out[i] = p[i];
+#else
     UBYTE *p = (UBYTE *)BADDR(b);
     ULONG n, i;
     if (!p) { out[0] = 0; return; }
     n = p[0];
     if (n > max - 1) n = max - 1;
     for (i = 0; i < n; i++) out[i] = p[i + 1];
+#endif
     out[n] = 0;
 }
 
-static void reply(struct DosPacket *pkt, LONG res1, LONG res2)
+static void reply(struct DosPacket *pkt, PKTVAL res1, LONG res2)
 {
     if (opt_log) plog("-> %4ld res1=%ld res2=%ld", (long)pkt->dp_Type, (long)res1, (long)res2);
     ReplyPkt(pkt, res1, res2);
@@ -799,7 +815,7 @@ static struct ExamineData *make_exd(const char *path, const struct nfs_stat_64 *
                         (uint32_t)st->nfs_gid, st->nfs_ino, NULL);
 }
 
-static void end_req(struct Req *r, LONG res1, LONG res2);
+static void end_req(struct Req *r, PKTVAL res1, LONG res2);
 
 static void cb_examinedata(int err, struct nfs_context *n, void *data, void *priv)
 {
@@ -809,7 +825,7 @@ static void cb_examinedata(int err, struct nfs_context *n, void *data, void *pri
     if (err) { end_req(r, 0, map_err(err)); return; }
     r->lock->st = *(struct nfs_stat_64 *)data;
     d = make_exd(r->lock->path, &r->lock->st);
-    end_req(r, (LONG)d, d ? 0 : ERROR_NO_FREE_STORE);
+    end_req(r, (PKTVAL)d, d ? 0 : ERROR_NO_FREE_STORE);
 }
 
 /* --- EXAMINEDATA_DIR (ExamineDir() nativo) ---
@@ -971,7 +987,7 @@ static BOOL special_err(LONG type)
     }
 }
 
-static void end_req(struct Req *r, LONG res1, LONG res2)
+static void end_req(struct Req *r, PKTVAL res1, LONG res2)
 {
     if (opt_log && eclock_freq && r->pkt) {
         uint64_t t1 = plat_eclock_read();
@@ -1355,7 +1371,7 @@ static void cb_lock(int err, struct nfs_context *n, void *data, void *priv)
                  r->pkt->dp_Type == ACTION_CREATE_DIR ? EXCLUSIVE_LOCK : SHARED_LOCK,
                  r->pkt);
     r->path = NULL;                     /* ora appartiene al lock */
-    end_req(r, l ? MKBADDR(l) : DOSFALSE, l ? 0 : ERROR_NO_FREE_STORE);
+    end_req(r, l ? (PKTVAL)MKBADDR(l) : DOSFALSE, l ? 0 : ERROR_NO_FREE_STORE);
 }
 
 static void start_lock(struct DosPacket *pkt, char *path)
@@ -1486,7 +1502,7 @@ static void cb_open(int err, struct nfs_context *n, void *data, void *priv)
     f->oflags = r->oflags & ~(O_CREAT | O_TRUNC | O_EXCL);
     if (r->oflags & O_CREAT) { nc_note(f->path, TRUE); notify_touch(f->path); }
     f->next = files; files = f; numfiles++;
-    r->fh->fh_Arg1 = (LONG)f;
+    r->fh->fh_Arg1 = (PKTVAL)f;
     f->pubfh = r->fh;
     if (r->freelock) free_lock(LOCK(r->freelock));
     end_req(r, DOSTRUE, 0);
@@ -1709,7 +1725,7 @@ static void notify_fire(struct NNotify *n)
         m->nm_Class      = NOTIFY_CLASS;
         m->nm_Code       = NOTIFY_CODE;
         m->nm_NReq       = nr;
-        m->nm_DoNotTouch = (ULONG)n;
+        m->nm_DoNotTouch = (PKTVAL)n;
         n->outstanding++;
         notify_msgs++;
         nr->nr_MsgCount++;
@@ -2258,7 +2274,7 @@ static void dispatch(struct DosPacket *pkt)
     }
 
     case ACTION_CURRENT_VOLUME:
-        reply(pkt, MKBADDR(volnode), 0);
+        reply(pkt, (PKTVAL)MKBADDR(volnode), 0);
         return;
 
     case ACTION_FREE_LOCK:
@@ -2290,7 +2306,7 @@ static void dispatch(struct DosPacket *pkt)
         if (l) {
             char *p = strdup(l->path);
             struct NLock *n = p ? new_lock(p, &l->st, SHARED_LOCK, pkt) : NULL;
-            reply(pkt, n ? MKBADDR(n) : DOSFALSE, n ? 0 : ERROR_NO_FREE_STORE);
+            reply(pkt, n ? (PKTVAL)MKBADDR(n) : DOSFALSE, n ? 0 : ERROR_NO_FREE_STORE);
             return;
         }
         if (!need_mount(pkt)) return;
@@ -2323,7 +2339,7 @@ static void dispatch(struct DosPacket *pkt)
             r = new_req(pkt);
             if (!r) return;
             r->lock = l;
-            r->fib  = pkt->dp_Arg2;
+            r->fib  = (BPTR)pkt->dp_Arg2;
             if (nfs_stat64_async(nfs, l->path, cb_examine_lock, r))
                 end_req(r, DOSFALSE, ERROR_NO_DISK);
             return;
@@ -2332,7 +2348,7 @@ static void dispatch(struct DosPacket *pkt)
         if (!need_mount(pkt)) return;
         r = new_req(pkt);
         if (!r) return;
-        r->fib = pkt->dp_Arg2;
+        r->fib = (BPTR)pkt->dp_Arg2;
         if (nfs_stat64_async(nfs, "/", cb_examine, r))
             end_req(r, DOSFALSE, ERROR_NO_DISK);
         return;
@@ -2353,7 +2369,7 @@ static void dispatch(struct DosPacket *pkt)
         r = new_req(pkt);
         if (!r) return;
         r->lock = l;
-        r->fib  = pkt->dp_Arg2;
+        r->fib  = (BPTR)pkt->dp_Arg2;
         if (l->dir) { exnext_from_dir(r); return; }
         if (nfs_opendir_async(nfs, l->path, cb_opendir, r))
             end_req(r, DOSFALSE, ERROR_NO_DISK);
@@ -2362,7 +2378,7 @@ static void dispatch(struct DosPacket *pkt)
 
     case ACTION_DISK_INFO:
     case ACTION_INFO: {
-        BPTR id = pkt->dp_Type == ACTION_INFO ? pkt->dp_Arg2 : pkt->dp_Arg1;
+        BPTR id = (BPTR)(pkt->dp_Type == ACTION_INFO ? pkt->dp_Arg2 : pkt->dp_Arg1);
         struct Req *r;
         if (mstate != MS_READY) {
             /* non montato: non forzare il mount solo per Info */
@@ -2397,7 +2413,7 @@ static void dispatch(struct DosPacket *pkt)
         if (!need_mount(pkt)) return;
         path = strdup(l->path);
         if (!path) { reply(pkt, DOSFALSE, ERROR_NO_FREE_STORE); return; }
-        start_open(pkt, fh, path, pkt->dp_Arg2, OPEN_OLD);
+        start_open(pkt, fh, path, (BPTR)pkt->dp_Arg2, OPEN_OLD);
         return;
     }
 
@@ -2529,7 +2545,7 @@ static void dispatch(struct DosPacket *pkt)
         if (!f) { reply(pkt, DOSFALSE, ERROR_OBJECT_WRONG_TYPE); return; }
         p = strdup(f->path);
         n = p ? new_lock(p, &f->st, SHARED_LOCK, pkt) : NULL;
-        reply(pkt, n ? MKBADDR(n) : DOSFALSE, n ? 0 : ERROR_NO_FREE_STORE);
+        reply(pkt, n ? (PKTVAL)MKBADDR(n) : DOSFALSE, n ? 0 : ERROR_NO_FREE_STORE);
         return;
     }
 
@@ -2645,7 +2661,7 @@ static void dispatch(struct DosPacket *pkt)
         struct ExamineData *d;
         if (!f) { reply(pkt, 0, ERROR_REQUIRED_ARG_MISSING); return; }
         d = make_exd(f->path, &f->st);
-        reply(pkt, (LONG)d, d ? 0 : ERROR_NO_FREE_STORE);
+        reply(pkt, (PKTVAL)d, d ? 0 : ERROR_NO_FREE_STORE);
         return;
     }
 
@@ -2713,19 +2729,19 @@ static void dispatch(struct DosPacket *pkt)
     case ACTION_DELETE_OBJECT:
         if (opt_readonly) { reply(pkt, DOSFALSE, ERROR_DISK_WRITE_PROTECTED); return; }
         if (!need_mount(pkt)) return;
-        start_named(pkt, pkt->dp_Arg1, (BSTR)pkt->dp_Arg2, cb_del_stat, 0, FALSE);
+        start_named(pkt, (BPTR)pkt->dp_Arg1, (BSTR)pkt->dp_Arg2, cb_del_stat, 0, FALSE);
         return;
 
     case ACTION_CREATE_DIR:
         if (opt_readonly) { reply(pkt, DOSFALSE, ERROR_DISK_WRITE_PROTECTED); return; }
         if (!need_mount(pkt)) return;
-        start_named(pkt, pkt->dp_Arg1, (BSTR)pkt->dp_Arg2, cb_mkdir_stat, 0, TRUE);
+        start_named(pkt, (BPTR)pkt->dp_Arg1, (BSTR)pkt->dp_Arg2, cb_mkdir_stat, 0, TRUE);
         return;
 
     case ACTION_SET_PROTECT:
         if (opt_readonly) { reply(pkt, DOSFALSE, ERROR_DISK_WRITE_PROTECTED); return; }
         if (!need_mount(pkt)) return;
-        start_named(pkt, pkt->dp_Arg2, (BSTR)pkt->dp_Arg3, cb_protect_stat, pkt->dp_Arg4, FALSE);
+        start_named(pkt, (BPTR)pkt->dp_Arg2, (BSTR)pkt->dp_Arg3, cb_protect_stat, pkt->dp_Arg4, FALSE);
         return;
 
     case ACTION_SET_DATE: {
@@ -2832,7 +2848,7 @@ static void check_orphan(void)
 {
     struct DosList *dl = AttemptLockDosList(LDF_DEVICES | LDF_READ);
     BOOL found = FALSE;
-    if ((ULONG)dl <= 1) return;
+    if ((unsigned long)dl <= 1) return;   /* NULL o 1: DosList occupata */
     while ((dl = NextDosEntry(dl, LDF_DEVICES)))
         if ((struct DeviceNode *)dl == devnode) { found = TRUE; break; }
     UnLockDosList(LDF_DEVICES | LDF_READ);
@@ -3038,7 +3054,7 @@ static const char *find_icon_tooltypes(const char *dev, char *buf, ULONG size)
 #endif /* __amigaos4__ */
 
 /* ReadArgs di una riga (terminata con '\n' come vuole ReadArgs) */
-static struct RDArgs *read_args(const char *tmpl, char *src, ULONG len, LONG *a)
+static struct RDArgs *read_args(const char *tmpl, char *src, ULONG len, ARGVAL *a)
 {
     struct RDArgs *rda = AllocDosObject(DOS_RDARGS, NULL);
     if (!rda) return NULL;
@@ -3060,12 +3076,54 @@ static void free_args(struct RDArgs *rda)
     FreeDosObject(DOS_RDARGS, rda);
 }
 
-static BOOL parse_startup(LONG st, const char *tooltypes)
+#ifdef __AROS__
+/* C:Info di AROS prende dn_Startup di ogni filesystem per una
+ * FileSysStartupMsg e ne legge fssm_Environ; con Startup = "stringa" e'
+ * invece una BSTR, e su x86_64 e aarch64 i byte del testo diventano un
+ * puntatore non valido (Software Failure in Info). Al primo avvio la BSTR
+ * passa nel de_Control di una FileSysStartupMsg vera, riconoscibile da
+ * fssm_Unit; ai riavvii dell'handler la si ritrova li'. La memoria resta
+ * legata al DeviceNode e non viene mai liberata (come il nodo stesso). */
+#define NG_FSSM_UNIT 0x4E465321UL       /* 'NFS!' */
+
+static PKTVAL startup_string(struct DeviceNode *dn)
+{
+    struct FileSysStartupMsg *fm;
+    struct DosEnvec *de;
+    BPTR st = dn->dn_Startup;
+
+    if ((PKTVAL)st <= 1024 || !TypeOfMem(BADDR(st))) return (PKTVAL)st;
+    fm = BADDR(st);
+    if (fm->fssm_Unit == NG_FSSM_UNIT && TypeOfMem(BADDR(fm->fssm_Environ))) {
+        de = BADDR(fm->fssm_Environ);
+        return (PKTVAL)de->de_Control;
+    }
+    /* FileSysStartupMsg + DosEnvec + BSTR vuota per fssm_Device */
+    fm = AllocVec(sizeof(*fm) + sizeof(*de) + 4, MEMF_PUBLIC | MEMF_CLEAR);
+    if (!fm) return (PKTVAL)st;
+    de = (struct DosEnvec *)(fm + 1);
+    de->de_TableSize = DE_CONTROL;
+    de->de_SizeBlock = 128;             /* blocchi da 512 byte */
+    de->de_DosType   = ID_NFS_DISK;
+    de->de_Control   = (IPTR)st;
+    fm->fssm_Unit    = NG_FSSM_UNIT;
+    fm->fssm_Device  = (BSTR)MKBADDR(de + 1);
+    fm->fssm_Environ = MKBADDR(de);
+    Forbid();
+    dn->dn_Startup = MKBADDR(fm);
+    Permit();
+    return (PKTVAL)st;
+}
+#else
+#define startup_string(dn) ((PKTVAL)(dn)->dn_Startup)
+#endif
+
+static BOOL parse_startup(PKTVAL st, const char *tooltypes)
 {
     char src[512], isrc[520], itmpl[sizeof(OPT_TEMPLATE)];
     ULONG i, j;
     struct RDArgs *rda = NULL, *irda = NULL;
-    LONG a[OPT_COUNT], b[OPT_COUNT];
+    ARGVAL a[OPT_COUNT], b[OPT_COUNT];
     BOOL off[OPT_COUNT];
     BOOL ok = FALSE;
     const char *t;
@@ -3280,14 +3338,14 @@ void handler_main(const struct HandlerStartup *hs)
             startup_failed = TRUE;
         else {
 #ifdef __amigaos4__
-            if (parse_startup((LONG)devnode->dn_Startup, NULL) && add_volume()) {
+            if (parse_startup(startup_string(devnode), NULL) && add_volume()) {
                 early_volume = TRUE;
                 plat_disk_event(TRUE);
                 strncpy(early_name, opt_volume, sizeof(early_name) - 1);
             }
             if (devname[0]) icon_path = find_icon_tooltypes(devname, tts, sizeof(tts));
 #endif
-            if (!parse_startup((LONG)devnode->dn_Startup, tts)) startup_failed = TRUE;
+            if (!parse_startup(startup_string(devnode), tts)) startup_failed = TRUE;
 #ifdef __amigaos4__
             else if (early_volume && strcmp(early_name, opt_volume)) {
                 if (plat_volume_rename(volnode, opt_volume)) renamed = TRUE;

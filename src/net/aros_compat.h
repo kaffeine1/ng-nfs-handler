@@ -22,11 +22,34 @@ typedef LONG socklen_t;           /* l'SDK MorphOS (libnix) non lo definisce */
 #else
 #include <proto/bsdsocket.h>
 #endif
+#ifdef __AROS__
+/* i386 ABIv0: netinet/tcp.h usa BYTE_ORDER, che endian.h definisce solo con
+ * __BSD_VISIBLE (dipende dall'ordine degli include): senza, i campi dei bit
+ * di struct tcphdr risultano doppi */
+#include <endian.h>
+#ifndef BYTE_ORDER
+#undef LITTLE_ENDIAN
+#undef BIG_ENDIAN
+#define LITTLE_ENDIAN _LITTLE_ENDIAN
+#define BIG_ENDIAN    _BIG_ENDIAN
+#define BYTE_ORDER    _BYTE_ORDER
+#endif
+#endif
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <sys/ioctl.h>
+
+#ifdef __AROS__                   /* struct ifreq/ifconf, IFF_* per libnfs-sync.c */
+#include <net/if.h>
+/* netinet/tcp.h di AROS definisce le opzioni Linux del keepalive, ma
+ * AROSTCP le rifiuta e libnfs abbandona la connessione: basta SO_KEEPALIVE,
+ * come con gli stack OS3 */
+#undef TCP_KEEPIDLE
+#undef TCP_KEEPINTVL
+#undef TCP_KEEPCNT
+#endif
 
 #ifndef IFNAMSIZ                  /* MorphOS: net/if.h non incluso */
 #define IFNAMSIZ 16
@@ -68,6 +91,8 @@ struct addrinfo {
     struct addrinfo *ai_next;
 };
 #define AI_PASSIVE     1
+#endif
+#ifndef AI_NUMERICHOST            /* AROS: netdb.h ha addrinfo ma non questo */
 #define AI_NUMERICHOST 4
 #endif
 

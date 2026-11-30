@@ -1,0 +1,8 @@
+/* AROS nativo (i386, x86_64, aarch64): handler installato in L:.
+ * Parametri della rete locale in test/aros/local/NFSN (fuori da git). */
+Handler   = L:nfs-handler
+StackSize = 65536
+Priority  = 5
+GlobVec   = -1
+Activate  = 1
+Startup   = "SERVER=192.168.1.100 EXPORT=/export/amiga VOLUME=NAS UID=1000 GID=1000 LOG=RAM:nfs.log"

@@ -17,6 +17,18 @@
 #include <exec/types.h>
 #include <stdint.h>
 
+/* Interi grandi come un puntatore: su AROS x86_64 e aarch64 i campi dei
+ * pacchetti DOS (dp_Res1, dp_Arg*), fh_Arg1, nm_DoNotTouch e gli elementi
+ * dell'array di ReadArgs sono a 64 bit (SIPTR/IPTR) e contengono anche
+ * puntatori e BPTR. Sugli altri sistemi restano LONG. */
+#ifdef __AROS__
+typedef SIPTR PKTVAL;
+typedef SIPTR ARGVAL;
+#else
+typedef LONG  PKTVAL;
+typedef LONG  ARGVAL;
+#endif
+
 /* Nucleo dell'handler: chiamato dal punto d'ingresso della piattaforma
  * quando exec, dos e la libc sono pronti; gira fino ad ACTION_DIE /
  * ACTION_SHUTDOWN (o handler orfano) e ritorna.
