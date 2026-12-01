@@ -15,6 +15,9 @@
  * Copyright (C) 2026 VagaPPC (Benedetto Lorello)
  */
 #include "aros_compat.h"
+#ifdef __AROS__
+#include <errno.h>
+#endif
 
 #include <string.h>
 #include <stdio.h>

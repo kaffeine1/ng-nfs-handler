@@ -89,9 +89,24 @@ AROS_TOOL    = $(firstword $(wildcard $(AROS_TOOLCHAIN)/bin/$(AROS_ARCH)-aros-$(
 CC          := $(call AROS_TOOL,gcc)
 AR          := $(call AROS_TOOL,ar)
 CPUFLAGS    := $(if $(AROS_SDK),--sysroot=$(AROS_SDK))
+# x86_64 (ABIv11): la base delle librerie va in r12. -ffixed-r12 impedisce a
+# gcc di usarlo come registro qualsiasi tra il caricamento della base e la
+# chiamata; l'header lega la chiamata agli asm che impostano e ripristinano r12
+ifeq ($(AROS_ARCH),x86_64)
+CPUFLAGS    += -ffixed-r12 -include src/platform/aros/libcall_x86_64.h
+endif
 COMPAT_DIR  := src/net
 COMPAT_SRC  := src/net/amiga_compat.c
 OPTFLAGS    := -O2 $(CPUFLAGS)
+# Comandi e NFSPrefs: startup di AROS e -static: gli SDK delle ISO non hanno
+# le librerie di link di posixc/stdcio/stdc (NFSPrefs usa la minilibc, vedi
+# src/prefs/aros_libc.c). Il -loop che le specs di gcc aggiungono sempre e'
+# soddisfatto da un archivio vuoto (in liboop non serve nulla).
+TOOL_CFLAGS  := -O2 $(CPUFLAGS) -Wall -Wextra
+TOOL_LDFLAGS := $(CPUFLAGS) -static -L$(BUILD)/stublib
+$(BUILD)/stublib/liboop.a:
+	@mkdir -p $(dir $@)
+	$(AR) rcs $@
 endif
 
 # ---------------------------------------------------------------- target --
@@ -119,8 +134,11 @@ $(BUILD)/libnfs.a: $(LIBNFS_OBJ)
 
 ifeq ($(PLATFORM),os3)
 all: pktlog nfsdismount nfsls handler notifytest nfsprefs
+else ifeq ($(PLATFORM),aros)
+# AROS nativo: handler, NFSDismount e NFSPrefs (Zune)
+all: handler nfsdismount nfsprefs
 else
-# OS4, MorphOS e AROS: gli strumenti esistono solo per OS3
+# OS4 e MorphOS: gli strumenti esistono solo per OS3
 all: handler
 endif
 
@@ -197,7 +215,17 @@ $(BUILD)/nfs-handler: $(HANDLER_OBJ) $(BUILD)/obj/src/libc/minilibc.o $(BUILD)/l
 # (minilibc.o anche dopo libnfs.a: risolve i simboli richiesti dalla libreria)
 endif
 
-# NFSPrefs: un solo binario 68k anche per OS4, MorphOS e AROS 68k (GadTools)
+# NFSPrefs: un solo binario 68k anche per OS4, MorphOS e AROS 68k (MUI);
+# su AROS nativo un binario per architettura (Zune), senza mui_stubs.c
+ifeq ($(PLATFORM),aros)
+PREFS_STUBS := src/prefs/aros_libc.c $(BUILD)/obj/src/libc/minilibc.o
+PREFS_LIBS  := -lamiga
+PREFS_DEPS  := $(BUILD)/stublib/liboop.a $(BUILD)/obj/src/libc/minilibc.o
+else
+PREFS_STUBS := src/prefs/mui_stubs.c
+PREFS_LIBS  :=
+PREFS_DEPS  :=
+endif
 nfsprefs: $(BUILD)/NFSPrefs $(BUILD)/NFSPrefs.info
 # icona in stile Prefs di OS3, generata da tools/nfsprefs_icon.py
 $(BUILD)/NFSPrefs.info: src/prefs/NFSPrefs.info | $(BUILD)
@@ -210,12 +238,12 @@ $(BUILD)/obj/mountlist_icon.h: src/prefs/mountlist.info
 
 # elenco degli export (tappa 2): exports.c con libnfs, compilato come libnfs
 $(BUILD)/NFSPrefs: src/prefs/nfsprefs.c src/prefs/core.c src/prefs/core.h src/prefs/exports.h \
-                   src/prefs/mui_stubs.c \
+                   $(filter %.c,$(PREFS_STUBS)) \
                    $(BUILD)/obj/mountlist_icon.h \
-                   $(BUILD)/obj/src/prefs/exports.o $(BUILD)/libnfs.a | $(BUILD)
+                   $(BUILD)/obj/src/prefs/exports.o $(BUILD)/libnfs.a | $(BUILD) $(PREFS_DEPS)
 	$(CC) $(TOOL_CFLAGS) -I$(BUILD)/obj $(TOOL_LDFLAGS) -s -o $@ \
-	      src/prefs/nfsprefs.c src/prefs/core.c src/prefs/mui_stubs.c \
-	      $(BUILD)/obj/src/prefs/exports.o $(BUILD)/libnfs.a
+	      src/prefs/nfsprefs.c src/prefs/core.c $(PREFS_STUBS) \
+	      $(BUILD)/obj/src/prefs/exports.o $(BUILD)/libnfs.a $(PREFS_LIBS)
 
 nfsls: $(BUILD)/nfsls
 
@@ -255,7 +283,7 @@ PKTLOG_SRC := tools/pktlog-handler/start.s tools/pktlog-handler/pktlog-handler.c
 $(BUILD)/pktlog-handler: $(PKTLOG_SRC) | $(BUILD)
 	$(CC) $(HANDLER_CFLAGS) $(HANDLER_LDFLAGS) -o $@ $(PKTLOG_SRC) $(HANDLER_LIBS)
 
-$(BUILD)/NFSDismount: tools/nfsdismount/nfsdismount.c | $(BUILD)
+$(BUILD)/NFSDismount: tools/nfsdismount/nfsdismount.c | $(BUILD) $(PREFS_DEPS)
 	$(CC) $(TOOL_CFLAGS) $(TOOL_LDFLAGS) -o $@ $<
 
 # ------------------------------------------------------------------- dist --

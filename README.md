@@ -28,7 +28,7 @@ Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
 - AmigaOS 4.1: options also as tooltypes in the icon of the mountlist
 - NFSPrefs: one 68k MUI program for all systems to create, mount and
   unmount volumes, with NFS server search (broadcast to the portmapper)
-  and export list
+  and export list; native AROS builds (i386, x86_64, aarch64) with Zune
 - OS3 and MorphOS: no startup code and no libnix inside the handler (own mini
   libc on an exec memory pool); OS4: clib4
 
@@ -50,6 +50,17 @@ clock, so its dates show as 1978.
 | x86_64 (ABIv11) | ![x86_64 Shell](doc/screenshots/aros-x86_64-shell.png) | ![x86_64 Wanderer](doc/screenshots/aros-x86_64-wanderer.png) |
 | aarch64 | ![aarch64 Shell](doc/screenshots/aros-aarch64-shell.png) | ![aarch64 Wanderer](doc/screenshots/aros-aarch64-wanderer.png) |
 
+NFSPrefs and NFSDismount are built natively too. In the same VMs NFSPrefs
+lists the exports of the server, saves a mountlist in `DEVS:DOSDrivers` (with
+its icon) and mounts it:
+
+![NFSPrefs on native AROS](doc/screenshots/aros-nfsprefs.png)
+
+Unmount does not work yet on AROS while Wanderer is running: Wanderer keeps
+a notification on the root of every volume, the handler refuses
+`ACTION_DIE` while a notification is active, and NFSDismount (and NFSPrefs)
+report "object is in use".
+
 ## Building
 
 Cross-compiled on Linux. AmigaOS 3.x: [bebbo's amiga-gcc](https://github.com/bebbo/amiga-gcc)
@@ -67,8 +78,9 @@ gives wrong library calls.
     make                       # build/os3/: nfs-handler, NFSDismount, nfsls, NotifyTest, NFSPrefs
     make PLATFORM=os4 handler  # build/os4/nfs-handler
     make PLATFORM=mos handler  # build/mos/nfs-handler
-    make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=/path/to/AROS/Development handler
-                               # build/aros-x86_64/nfs-handler (also i386, aarch64)
+    make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=/path/to/AROS/Development
+                               # build/aros-x86_64/: nfs-handler, NFSDismount, NFSPrefs
+                               # (also i386, aarch64; "handler" for the handler only)
     make dist                  # build/NG-nfs-handler.lha: OS3, OS4, MorphOS binaries, docs, sources
 
 ## Layout

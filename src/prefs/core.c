@@ -20,6 +20,11 @@
 
 #include "core.h"
 
+#ifdef __AROS__
+/* fib_FileName and the BSTRs are UBYTE * in the AROS headers */
+#pragma GCC diagnostic ignored "-Wpointer-sign"
+#endif
+
 extern struct ExecBase *SysBase;
 
 /* ------------------------------------------------------------- debug log -- */
@@ -44,7 +49,18 @@ void dlog(const char *fmt, ...)
 /* ---------------------------------------------------------------- system -- */
 
 int sysid;
-const char *sysname[] = { "AmigaOS 3.x", "AmigaOS 4.1", "MorphOS", "AROS 68k" };
+#if defined(__AROS__) && defined(__x86_64__)
+#define AROS_NAME "AROS x86_64"
+#elif defined(__AROS__) && defined(__i386__)
+#define AROS_NAME "AROS i386"
+#elif defined(__AROS__) && defined(__aarch64__)
+#define AROS_NAME "AROS aarch64"
+#elif defined(__AROS__) && defined(__arm__)
+#define AROS_NAME "AROS ARM"
+#else
+#define AROS_NAME "AROS 68k"
+#endif
+const char *sysname[] = { "AmigaOS 3.x", "AmigaOS 4.1", "MorphOS", AROS_NAME };
 
 /* no "please insert volume" requesters while probing */
 static APTR req_off(void)
@@ -292,7 +308,11 @@ static void make_startup(const Config *c, char *d, size_t n)
 
 static const char *default_stack(void)
 {
+#if defined(__AROS__) && !defined(__mc68000__)
+    return "65536";                 /* native AROS: 64-bit pointers, bigger frames */
+#else
     return (sysid == SYS_OS4 || sysid == SYS_MOS) ? "65536" : "32768";
+#endif
 }
 
 /* write the mountlist; returns NULL or an error message */
@@ -425,6 +445,18 @@ static void scan_dir(const char *dir, BOOL boot)
 
 static void bstr_copy(BSTR b, char *d, size_t n)
 {
+#ifdef __AROS__
+    /* AROS_BSTR_* (with AROS_FAST_BSTR, the native default, a BSTR is a
+     * plain C string) */
+    const char *p = b ? (const char *)AROS_BSTR_ADDR(b) : NULL;
+    size_t len;
+    d[0] = 0;
+    if (!p) return;
+    len = AROS_BSTR_strlen(b);
+    if (len >= n) len = n - 1;
+    memcpy(d, p, len);
+    d[len] = 0;
+#else
     UBYTE *p = BADDR(b);
     size_t len;
     d[0] = 0;
@@ -433,6 +465,7 @@ static void bstr_copy(BSTR b, char *d, size_t n)
     if (len >= n) len = n - 1;
     memcpy(d, p + 1, len);
     d[len] = 0;
+#endif
 }
 
 /* NFS devices mounted without a file (e.g. with Mount from NFSPrefs) */

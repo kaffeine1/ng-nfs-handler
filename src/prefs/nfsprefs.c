@@ -2,8 +2,9 @@
  * NFSPrefs -- create, mount and unmount NG-nfs-handler volumes
  *
  * One 68k binary (68020+) for AmigaOS 3.x, AmigaOS 4.1 (emulation),
- * MorphOS (Trance) and AROS 68k. MUI interface (MUI 3.8 or newer, Zune
- * on AROS); the part without an interface is in core.c.
+ * MorphOS (Trance) and AROS 68k, plus native AROS builds (i386, x86_64,
+ * aarch64). MUI interface (MUI 3.8 or newer, Zune on AROS); the part
+ * without an interface is in core.c.
  *
  *   - lists the NFS mountlists in DEVS:DOSDrivers and SYS:Storage/DOSDrivers
  *     (Handler = L:nfs-handler) and the NFS devices mounted without a file
@@ -38,6 +39,26 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/intuition.h>
+#ifdef __AROS__
+/* native AROS: the Object ... End macros build an IPTR tag array (64-bit
+ * safe), MUI_MakeObject() is the inline macro of proto/muimaster.h */
+#define MUIMASTER_YES_INLINE_STDARG
+#define MUI_OBSOLETE            /* KeyCheckMark() */
+/* objects go into the IPTR tag arrays of the macros; the hooks are called
+ * through HookEntry (libamiga) */
+#pragma GCC diagnostic ignored "-Wpragmas"     /* older gcc: no -Wcast-function-type */
+#pragma GCC diagnostic ignored "-Wint-conversion"
+#pragma GCC diagnostic ignored "-Wcast-function-type"
+#include <libraries/mui.h>
+#include <proto/muimaster.h>
+/* the library calls through the stubs of libmuimaster.a (real functions),
+ * not inline: on x86_64 the nested Object ... End expressions were the
+ * first place where r12 did not hold the library base at the call (see
+ * src/platform/aros/libcall_x86_64.h, which now fixes that everywhere) */
+#undef MUI_NewObjectA
+#undef MUI_MakeObjectA
+#undef ID_LIST                  /* IFF "LIST" (iffparse.h, via mui.h): ours is the volume list */
+#else
 /* MUI_NewObject() and MUI_MakeObject() as real functions (mui_stubs.c):
  * the inline macros cannot be nested inside the Object ... End macros */
 #define NO_INLINE_VARARGS
@@ -47,6 +68,7 @@
 #undef MUI_NewObject
 #undef MUI_MakeObject
 #undef MUI_Request
+#endif
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,7 +76,7 @@
 #include "core.h"
 #include "exports.h"
 
-#ifndef IPTR
+#if !defined(IPTR) && !defined(__AROS__)   /* AROS: a typedef, 64 bits on x86_64 */
 #define IPTR ULONG
 #endif
 #ifndef MAKE_ID
@@ -108,9 +130,28 @@ static int ent_row(int idx)
 static LONG ask(const char *gadgets, const char *text)
 {
     APTR args[1];
+#ifdef __AROS__
+    /* Zune's MUI_RequestA() reads the ReturnIDs of the application: one
+     * still queued (ID_LIST, sent when list_refresh() clears the list) was
+     * taken for its first button and the requester closed at once. Take
+     * them out first, give them back afterwards. */
+    IPTR ids[8];
+    ULONG sigs = 0;
+    LONG id, r;
+    int i, nid = 0;
+    while (nid < 8 && (id = DoMethod(app, MUIM_Application_NewInput, (IPTR)&sigs)) != 0)
+        ids[nid++] = id;
+    args[0] = (APTR)text;
+    r = MUI_RequestA(app, win, 0, (STRPTR)"NFSPrefs", (STRPTR)gadgets,
+                     (STRPTR)"%s", args);
+    for (i = 0; i < nid; i++)
+        DoMethod(app, MUIM_Application_ReturnID, ids[i]);
+    return r;
+#else
     args[0] = (APTR)text;
     return MUI_RequestA(app, win, 0, (STRPTR)"NFSPrefs", (STRPTR)gadgets,
                         (STRPTR)"%s", args);
+#endif
 }
 
 static void busy(BOOL on)
@@ -785,6 +826,49 @@ static int __attribute__((noinline)) real_main(void);
 /* stack seen at start, for the debug log */
 static ULONG st_task, st_proc, st_cli, st_swapped;
 
+#ifdef __AROS__
+/* AROS: NewStackSwap() (StackSwap() is m68k only); more stack on 64 bits */
+#undef STACK_WANT
+#define STACK_WANT 131072
+
+static IPTR aros_real_main(void)
+{
+    return (IPTR)real_main();
+}
+
+/* the C library is the handler's minilibc (see aros_libc.c) */
+int  mini_init(void);
+void mini_exit(void);
+
+int main(int argc, char **argv)
+{
+    static struct StackSwapStruct sss;
+    static struct StackSwapArgs ssa;
+    static APTR mem;
+    struct Process *me = (struct Process *)FindTask(NULL);
+    struct CommandLineInterface *cli = BADDR(me->pr_CLI);
+    int rc;
+
+    if (mini_init()) return 20;
+    g_argc = argc;
+    g_argv = argv;
+    st_task = (ULONG)((IPTR)me->pr_Task.tc_SPUpper - (IPTR)me->pr_Task.tc_SPLower);
+    st_proc = me->pr_StackSize;
+    st_cli = cli ? cli->cli_DefaultStack * 4 : 0;
+    if (st_task >= STACK_WANT || !(mem = AllocMem(STACK_WANT, MEMF_ANY))) {
+        rc = real_main();
+    } else {
+        st_swapped = 1;
+        sss.stk_Lower = mem;
+        sss.stk_Upper = (APTR)((IPTR)mem + STACK_WANT);   /* APTR on AROS */
+        sss.stk_Pointer = sss.stk_Upper;
+        rc = (int)NewStackSwap(&sss, (APTR)aros_real_main, &ssa);
+        FreeMem(mem, STACK_WANT);
+    }
+    mini_exit();
+    return rc;
+}
+#else
 int main(int argc, char **argv)
 {
     static struct StackSwapStruct sss;
@@ -812,6 +896,7 @@ int main(int argc, char **argv)
     FreeMem(mem, STACK_WANT);
     return s_rc;
 }
+#endif
 
 static int real_main(void)
 {

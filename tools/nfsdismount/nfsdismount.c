@@ -33,6 +33,31 @@ static const char verstag[] __attribute__((used)) =
 
 extern struct ExecBase *SysBase;
 
+/* argomenti di Printf(): grandi come un puntatore su AROS (64 bit) */
+#ifdef __AROS__
+#define PARG(x) ((IPTR)(x))
+#else
+#define PARG(x) ((LONG)(x))
+#endif
+
+#ifdef __AROS__
+/* AROS: the handler clears dn_Task in plat_detach(), under Forbid(), as its
+ * last act before returning; the task lists of SysBase are not complete on
+ * SMP kernels, so wait for that instead (plus a moment to return) */
+static struct DosList *die_node;
+static int die_wait;
+
+static BOOL task_exists(struct Task *t)
+{
+    BOOL alive;
+    if (!t) return FALSE;
+    Forbid();
+    alive = die_node && die_node->dol_Task != NULL;
+    Permit();
+    if (alive) return TRUE;
+    return die_wait++ < 10;             /* ~0.2 s after dn_Task went NULL */
+}
+#else
 static BOOL task_exists(struct Task *t)
 {
     struct Node *n;
@@ -48,6 +73,7 @@ static BOOL task_exists(struct Task *t)
     Permit();
     return found;
 }
+#endif
 
 static BOOL seg_shared(BPTR seg)
 {
@@ -61,7 +87,11 @@ static BOOL seg_shared(BPTR seg)
 
 int main(void)
 {
+#ifdef __AROS__
+    SIPTR  args[2] = { 0, 0 };          /* ReadArgs: SIPTR on AROS */
+#else
     LONG   args[2] = { 0, 0 };
+#endif
     struct RDArgs *rda;
     char   name[64];
     struct DosList *dl, *node;
@@ -95,17 +125,20 @@ int main(void)
     UnLockDosList(LDF_DEVICES | LDF_READ);
 
     if (!node) {
-        Printf((STRPTR)"NFSDismount: device %s: non trovato\n", (LONG)name);
+        Printf((STRPTR)"NFSDismount: device %s: non trovato\n", PARG(name));
         FreeArgs(rda);
         return RETURN_WARN;
     }
 
+#ifdef __AROS__
+    die_node = node;
+#endif
     /* 1. ACTION_DIE (senza tenere bloccata la DosList) */
     if (port) {
         if (!DoPkt(port, ACTION_DIE, 0, 0, 0, 0, 0)) {
             LONG err = IoErr();
             Printf((STRPTR)"NFSDismount: %s: l'handler ha rifiutato lo smontaggio\n",
-                   (LONG)name);
+                   PARG(name));
             PrintFault(err, (STRPTR)"NFSDismount");
             FreeArgs(rda);
             return RETURN_WARN;
@@ -117,7 +150,7 @@ int main(void)
         Delay(1);
     if (task_exists(htask)) {
         Printf((STRPTR)"NFSDismount: %s: l'handler e' ancora in esecuzione, "
-               "il codice non verra' scaricato\n", (LONG)name);
+               "il codice non verra' scaricato\n", PARG(name));
         args[1] = TRUE;
         rc = RETURN_WARN;
     }
@@ -129,7 +162,7 @@ int main(void)
         ;
     if (!dl) {
         UnLockDosList(LDF_DEVICES | LDF_WRITE);
-        Printf((STRPTR)"NFSDismount: %s: gia' rimosso da altri\n", (LONG)name);
+        Printf((STRPTR)"NFSDismount: %s: gia' rimosso da altri\n", PARG(name));
         FreeArgs(rda);
         return rc;
     }
@@ -142,10 +175,10 @@ int main(void)
     /* 4. scarica il codice dell'handler */
     if (seg && !args[1] && !seg_shared(seg)) {
         UnLoadSeg(seg);
-        Printf((STRPTR)"%s: smontato\n", (LONG)name);
+        Printf((STRPTR)"%s: smontato\n", PARG(name));
     } else {
         Printf((STRPTR)"%s: smontato (codice handler mantenuto in memoria)\n",
-               (LONG)name);
+               PARG(name));
     }
 
     FreeArgs(rda);
