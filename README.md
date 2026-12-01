@@ -26,6 +26,9 @@ Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
   or locks still open), self-termination after `Assign ... DISMOUNT`
 - AmigaOS 4.1 and MorphOS: 64-bit packets (files larger than 4 GB)
 - AmigaOS 4.1: options also as tooltypes in the icon of the mountlist
+- NFSPrefs: one 68k MUI program for all systems to create, mount and
+  unmount volumes, with NFS server search (broadcast to the portmapper)
+  and export list
 - OS3 and MorphOS: no startup code and no libnix inside the handler (own mini
   libc on an exec memory pool); OS4: clib4
 
@@ -61,7 +64,7 @@ of the compiler (if it is not in the `PATH`), `AROS_SDK` the `Development`
 SDK must match the system (ABIv0 for i386, ABIv11 for x86_64), mixing them
 gives wrong library calls.
 
-    make                       # build/os3/: nfs-handler, NFSDismount, nfsls, NotifyTest
+    make                       # build/os3/: nfs-handler, NFSDismount, nfsls, NotifyTest, NFSPrefs
     make PLATFORM=os4 handler  # build/os4/nfs-handler
     make PLATFORM=mos handler  # build/mos/nfs-handler
     make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=/path/to/AROS/Development handler
@@ -76,8 +79,9 @@ gives wrong library calls.
 | `src/platform/` | per-system layer: startup, libc, timer, DosList (`os3/`, `os4/`, `mos/`, `aros/`) |
 | `src/net/` | `config.h` and `aros_compat.h`: libnfs on bsdsocket.library (poll, getaddrinfo, fcntl, readv/writev) |
 | `src/libc/` | minimal libc used by the handler |
+| `src/prefs/` | NFSPrefs: MUI interface (`nfsprefs.c`), mountlists and commands (`core.c`), exports and server search with libnfs (`exports.c`) |
 | `libnfs/` | libnfs 8.1.0, unmodified (see `libnfs/VENDOR.txt`) |
-| `tools/` | `NFSDismount`, `nfsls`, `NotifyTest`, `pktlog-handler` (packet logger used to study DOS behaviour) |
+| `tools/` | `NFSDismount`, `nfsls`, `NotifyTest`, `pktlog-handler` (packet logger used to study DOS behaviour), `nfsprefs_icon.py` (icon of NFSPrefs) |
 | `test/` | AmigaDOS test scripts and mountlists |
 | `dist/` | release files: Aminet readme, Installer script with icon, `OS3/`, `OS4/` and `MOS/` example mountlists with icons |
 
