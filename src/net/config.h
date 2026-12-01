@@ -32,6 +32,25 @@
 #endif
 #endif
 
+/* AROS: O_RDONLY 1, O_WRONLY 2, O_RDWR 3 (aros/posixc/fcntl.h), non 0, 1,
+ * 2 come su POSIX. libnfs e l'handler provano la modalita' con flags & O_RDWR
+ * e contano su O_RDONLY == 0: con i valori di AROS una apertura in sola
+ * lettura chiedeva anche la scrittura (ACCESS) e, su un file senza permesso
+ * di lettura, l'handler ripeteva l'apertura all'infinito (CPU al 100%, nessuna
+ * risposta al pacchetto). Questi flag passano solo tra l'handler e libnfs,
+ * mai alla open() di AROS: valori POSIX per tutti. */
+#ifdef __AROS__
+#include <fcntl.h>
+#undef O_RDONLY
+#undef O_WRONLY
+#undef O_RDWR
+#undef O_ACCMODE
+#define O_RDONLY  0
+#define O_WRONLY  1
+#define O_RDWR    2
+#define O_ACCMODE 3
+#endif
+
 /* evita i prototipi di arpa/inet.h che collidono con le inline di bsdsocket */
 #define __NO_NET_API         1
 
