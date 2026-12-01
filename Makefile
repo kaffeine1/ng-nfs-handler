@@ -352,7 +352,53 @@ dist: distdir
 	cd $(DIST_TOP) && lha -aq ../NG-nfs-handler.lha NG-nfs-handler
 	@echo "Creato build/NG-nfs-handler.lha"
 
+# -------------------------------------------------------------- dist-aros --
+# Archivio per AROS nativo, uno per processore (come EdgeSnap): 
+#   make PLATFORM=aros AROS_ARCH=x86_64 AROS_TOOLCHAIN=... AROS_SDK=... dist-aros
+#   -> build/NG-nfs-handler-AROS-x86_64.lha (anche i386, aarch64)
+# Install e' uno script Shell (dist/Install-AROS) che l'icona fa partire con
+# IconX: l'Installer di AROS (43.3) non copia nulla. Icone nel formato PNG
+# di AROS (tools/aros_icons.py): quelle classiche AROS le legge male.
+# LHA deve saper creare gli archivi (lha di jca02266; Lhasa estrae soltanto).
+LHA ?= lha
+ifeq ($(PLATFORM),aros)
+DA_TOP     := build/dist-aros-$(AROS_ARCH)
+DA_DIR     := $(DA_TOP)/NG-nfs-handler
+DA_VERSION := $(shell sed -n 's/^Version: *//p' dist/NG-nfs-handler.readme)
+DA_ABI     := $(if $(filter x86_64,$(AROS_ARCH)),ABIv11,$(if $(filter i386,$(AROS_ARCH)),ABI v0,Raspberry Pi))
+DA_SUBST    = sed -e 's/@ARCH@/$(AROS_ARCH)/g' -e 's/@VERSION@/$(DA_VERSION)/g' -e 's/@ABI@/$(DA_ABI)/g'
+
+dist-aros: all
+	rm -rf $(DA_TOP)
+	mkdir -p $(DA_DIR)/L $(DA_DIR)/C $(DA_DIR)/Storage/DOSDrivers $(DA_DIR)/Docs $(DA_DIR)/Source
+	cp $(BUILD)/nfs-handler $(DA_DIR)/L/
+	cp $(BUILD)/NFSDismount $(DA_DIR)/C/
+	cp $(BUILD)/NFSPrefs $(DA_DIR)/
+	python3 tools/aros_icons.py $(DA_TOP)/icons
+	cp $(DA_TOP)/icons/Install.info $(DA_TOP)/icons/NFSPrefs.info $(DA_DIR)/
+	cp $(DA_TOP)/icons/Doc.info $(DA_DIR)/NG-nfs-handler.readme.info
+	cp $(DA_TOP)/icons/Drawer.info $(DA_TOP)/NG-nfs-handler.info
+	cp dist/AROS/Storage/DOSDrivers/NFS0 $(DA_DIR)/Storage/DOSDrivers/
+	cp $(DA_TOP)/icons/NFS0.info $(DA_DIR)/Storage/DOSDrivers/
+	$(DA_SUBST) dist/Install-AROS > $(DA_DIR)/Install
+	$(DA_SUBST) dist/NG-nfs-handler-AROS.readme > $(DA_DIR)/NG-nfs-handler.readme
+	python3 tools/txt2guide.py doc/nfs-handler.txt $(DA_DIR)/Docs/nfs-handler.guide
+	python3 tools/txt2guide.py doc/nfs-handler.it.txt $(DA_DIR)/Docs/nfs-handler.it.guide
+	cp $(DA_TOP)/icons/Doc.info $(DA_DIR)/Docs/nfs-handler.guide.info
+	cp $(DA_TOP)/icons/Doc.info $(DA_DIR)/Docs/nfs-handler.it.guide.info
+	cp doc/nfs-handler.txt doc/nfs-handler.it.txt COPYING $(DA_DIR)/Docs/
+	cp libnfs/COPYING $(DA_DIR)/Docs/COPYING.libnfs
+	@# sorgenti (LGPL): solo i file tracciati, come in dist; git archive va
+	@# anche dove cp non ha --parents (macOS)
+	git archive HEAD -- Makefile README.md COPYING src tools libnfs test doc dist | \
+	    tar -x -C $(DA_DIR)/Source
+	rm -rf $(DA_TOP)/icons
+	rm -f build/NG-nfs-handler-AROS-$(AROS_ARCH).lha
+	cd $(DA_TOP) && $(LHA) -aq ../NG-nfs-handler-AROS-$(AROS_ARCH).lha NG-nfs-handler NG-nfs-handler.info
+	@echo "Creato build/NG-nfs-handler-AROS-$(AROS_ARCH).lha"
+endif
+
 clean:
 	rm -rf build
 
-.PHONY: probe bigtest all pktlog nfsdismount nfsls nfsprefs handler notifytest distdir dist clean
+.PHONY: probe bigtest all pktlog nfsdismount nfsls nfsprefs handler notifytest distdir dist dist-aros clean

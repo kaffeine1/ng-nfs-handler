@@ -1,0 +1,14 @@
+/* NG-nfs-handler example mountlist (native AROS: x86_64, i386, aarch64).
+ * Edit SERVER, EXPORT, VOLUME, UID and GID, then double-click the icon
+ * or "Mount SYS:Storage/DOSDrivers/NFS0" in a Shell; move it, with its
+ * icon, to DEVS:DOSDrivers to mount it at boot. NFSPrefs in SYS:Prefs
+ * does all of this from a window.
+ * The Startup string MUST stay inside double quotes.
+ * All options: see the manual, nfs-handler.guide
+ */
+Handler   = L:nfs-handler
+StackSize = 65536
+Priority  = 5
+GlobVec   = -1
+Activate  = 1
+Startup   = "SERVER=192.168.1.100 EXPORT=/export/amiga VOLUME=NAS UID=1000 GID=1000"

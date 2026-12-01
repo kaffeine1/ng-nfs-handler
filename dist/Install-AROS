@@ -1,0 +1,185 @@
+; Install -- NG-nfs-handler @VERSION@ for native AROS (@ARCH@)
+;
+; The native AROS archives have one processor each (x86_64, i386,
+; aarch64). This Shell script is their Install: its icon runs it through
+; IconX, in the drawer of the package. As in EdgeSnap's AROS archives, a
+; Shell script and not an Installer script: the Installer that AROS
+; builds for itself (43.3, still in the 2026 images, the Raspberry Pi's
+; among them) copies nothing ("Unimplemented command"), and from an icon
+; it looks for its script in the tooltypes of its own icon.
+;
+; It checks the processor (exec.library names it: "pc-i386",
+; "raspi-aarch64"; anything else non-68k is x86_64), asks, and copies:
+;   L:nfs-handler
+;   C:NFSDismount
+;   SYS:Prefs/NFSPrefs and its icon
+;   SYS:Storage/DOSDrivers/NFS0 and its icon, the example mountlist, only
+;     if there is none
+;   the manual (AmigaGuide, English and Italian) in SYS:Documentation,
+;     SYS:Locale/Help or SYS:
+; Updating is installing again: AROS loads a handler or a program whole,
+; so the files can be replaced while a volume is mounted.
+;
+; This Shell's rules (EdgeSnap met them all): a command gets at most 256
+; characters of arguments, so every requester is short; variable names
+; are letters and digits only; and a command failing at 10 or more ends
+; the script, hence FailAt 21 and a look at each return code.
+;
+; NG-nfs-handler -- LGPL-2.1
+; Copyright (C) 2026 VagaPPC (Benedetto Lorello)
+FailAt 21
+Set nfsarch @ARCH@
+Set nfsdone 0
+
+; --- language ----------------------------------------------------------
+RequestChoice >ENV:NFSInstAns "NG-nfs-handler @VERSION@" "Language / Lingua" "English" "Italiano"
+If WARN
+  Skip norequester
+EndIf
+Set nfsit 0
+If $NFSInstAns EQ 0
+  Set nfsit 1
+EndIf
+
+; --- processor ---------------------------------------------------------
+Version >ENV:NFSInstCPU exec.library FULL
+Set nfscpu x86_64
+Search >NIL: ENV:NFSInstCPU aarch64 QUIET
+If NOT WARN
+  Set nfscpu aarch64
+Else
+  Search >NIL: ENV:NFSInstCPU i386 QUIET
+  If NOT WARN
+    Set nfscpu i386
+  Else
+    Search >NIL: ENV:NFSInstCPU m68k QUIET
+    If NOT WARN
+      Set nfscpu m68k
+    EndIf
+  EndIf
+EndIf
+Delete >NIL: ENV:NFSInstCPU QUIET
+If NOT $nfscpu EQ $nfsarch
+  If $nfsit EQ 1
+    RequestChoice >NIL: "NG-nfs-handler @VERSION@" "Questo archivio e' per AROS $nfsarch,*Nquesto sistema e' AROS $nfscpu.*N*NScarica l'archivio per $nfscpu (AROS 68k:*Nl'archivio principale, file di OS3)." "OK"
+  Else
+    RequestChoice >NIL: "NG-nfs-handler @VERSION@" "This archive is for AROS $nfsarch,*Nthis system is AROS $nfscpu.*N*NDownload the archive for $nfscpu (AROS 68k:*Nthe main archive, OS3 files)." "OK"
+  EndIf
+  Skip end
+EndIf
+
+; --- licence -----------------------------------------------------------
+If $nfsit EQ 1
+  RequestChoice >ENV:NFSInstAns "NG-nfs-handler @VERSION@" "NG-nfs-handler e' software libero (LGPL 2.1),*Ncon libnfs (LGPL 2.1 / BSD), SENZA ALCUNA*NGARANZIA. Testo: Docs/COPYING.*N*NAccetti la licenza?" "Accetto" "Annulla"
+Else
+  RequestChoice >ENV:NFSInstAns "NG-nfs-handler @VERSION@" "NG-nfs-handler is free software (LGPL 2.1),*Nwith libnfs (LGPL 2.1 / BSD), WITHOUT ANY*NWARRANTY. Text: Docs/COPYING.*N*NDo you accept the licence?" "Accept" "Cancel"
+EndIf
+If NOT $NFSInstAns EQ 1
+  Skip end
+EndIf
+
+; --- where the manual goes (as EdgeSnap) -------------------------------
+Set nfsdoc SYS:
+If EXISTS SYS:Locale/Help
+  Set nfsdoc SYS:Locale/Help
+EndIf
+If EXISTS SYS:Documentation
+  Set nfsdoc SYS:Documentation
+EndIf
+Set nfsml 1
+If EXISTS SYS:Storage/DOSDrivers/NFS0
+  Set nfsml 0
+EndIf
+If EXISTS DEVS:DOSDrivers/NFS0
+  Set nfsml 0
+EndIf
+
+If $nfsit EQ 1
+  RequestChoice >ENV:NFSInstAns "NG-nfs-handler @VERSION@" "Installa:*NL:nfs-handler, C:NFSDismount*NSYS:Prefs/NFSPrefs*NSYS:Storage/DOSDrivers/NFS0 (esempio)*Nil manuale in $nfsdoc" "Installa" "Annulla"
+Else
+  RequestChoice >ENV:NFSInstAns "NG-nfs-handler @VERSION@" "This installs:*NL:nfs-handler, C:NFSDismount*NSYS:Prefs/NFSPrefs*NSYS:Storage/DOSDrivers/NFS0 (example)*Nthe manual in $nfsdoc" "Install" "Cancel"
+EndIf
+If NOT $NFSInstAns EQ 1
+  Skip end
+EndIf
+
+; --- files: each unlocked before it is replaced and left so, as a file
+; that came off a CD cannot be deleted by the next installation ---------
+If EXISTS L:nfs-handler
+  Protect L:nfs-handler +rwed QUIET
+EndIf
+Copy L/nfs-handler L: QUIET
+If WARN
+  Skip failed
+EndIf
+Protect L:nfs-handler +rwed QUIET
+
+If EXISTS C:NFSDismount
+  Protect C:NFSDismount +rwed QUIET
+EndIf
+Copy C/NFSDismount C: QUIET
+If WARN
+  Skip failed
+EndIf
+Protect C:NFSDismount +rwed QUIET
+
+If EXISTS SYS:Prefs/NFSPrefs
+  Protect SYS:Prefs/NFSPrefs +rwed QUIET
+EndIf
+If EXISTS SYS:Prefs/NFSPrefs.info
+  Protect SYS:Prefs/NFSPrefs.info +rwed QUIET
+EndIf
+Copy NFSPrefs NFSPrefs.info SYS:Prefs QUIET
+If WARN
+  Skip failed
+EndIf
+Protect SYS:Prefs/NFSPrefs +rwed QUIET
+Protect SYS:Prefs/NFSPrefs.info +rwed QUIET
+
+If $nfsml EQ 1
+  If NOT EXISTS SYS:Storage
+    MakeDir SYS:Storage
+  EndIf
+  If NOT EXISTS SYS:Storage/DOSDrivers
+    MakeDir SYS:Storage/DOSDrivers
+  EndIf
+  Copy Storage/DOSDrivers/NFS0 Storage/DOSDrivers/NFS0.info SYS:Storage/DOSDrivers QUIET
+  If WARN
+    Skip failed
+  EndIf
+  Protect SYS:Storage/DOSDrivers/NFS0 +rwed QUIET
+  Protect SYS:Storage/DOSDrivers/NFS0.info +rwed QUIET
+EndIf
+
+Copy Docs/nfs-handler.guide Docs/nfs-handler.guide.info Docs/nfs-handler.it.guide Docs/nfs-handler.it.guide.info $nfsdoc QUIET
+If WARN
+  Skip failed
+EndIf
+
+Set nfsdone 1
+Skip end
+
+; A requester that does not open leaves its reason in ENV:NFSInstAns; it
+; goes to IconX's window, which opens for it.
+Lab norequester
+Echo "NG-nfs-handler: no requester could be opened, nothing was installed:"
+Type ENV:NFSInstAns
+Wait 30
+Skip end
+
+Lab failed
+If $nfsit EQ 1
+  RequestChoice >NIL: "NG-nfs-handler @VERSION@" "Un file non si e' potuto copiare e l'installazione*Nnon e' completa: la finestra dietro questa lo nomina.*NIl volume di sistema e' protetto o pieno?" "OK"
+Else
+  RequestChoice >NIL: "NG-nfs-handler @VERSION@" "A file could not be copied and the installation is*Nnot complete: the window behind this one names it.*NIs the system volume write-protected or full?" "OK"
+EndIf
+
+Lab end
+If $nfsdone EQ 1
+  If $nfsit EQ 1
+    RequestChoice >NIL: "NG-nfs-handler @VERSION@" "Installato.*N*NNFSPrefs (SYS:Prefs) crea, monta e smonta i*Nvolumi NFS. A mano: modifica e monta*NSYS:Storage/DOSDrivers/NFS0.*NManuale: $nfsdoc/nfs-handler.it.guide" "OK"
+  Else
+    RequestChoice >NIL: "NG-nfs-handler @VERSION@" "Installed.*N*NNFSPrefs (SYS:Prefs) creates, mounts and unmounts*NNFS volumes. By hand: edit and mount*NSYS:Storage/DOSDrivers/NFS0.*NManual: $nfsdoc/nfs-handler.guide" "OK"
+  EndIf
+EndIf
+Delete >NIL: ENV:NFSInstAns QUIET

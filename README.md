@@ -85,6 +85,16 @@ gives wrong library calls.
                                # build/aros-x86_64/: nfs-handler, NFSDismount, NFSPrefs
                                # (also i386, aarch64; "handler" for the handler only)
     make dist                  # build/NG-nfs-handler.lha: OS3, OS4, MorphOS binaries, docs, sources
+    make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=... LHA=/path/to/lha dist-aros
+                               # build/NG-nfs-handler-AROS-x86_64.lha (also i386, aarch64)
+
+The native AROS archives have one processor each, as EdgeSnap's. Their
+`Install` is a Shell script (`dist/Install-AROS`) that its icon runs through
+IconX: it checks the processor, asks to accept the licence and copies
+`L:nfs-handler`, `C:NFSDismount`, `SYS:Prefs/NFSPrefs`, an example mountlist
+in `SYS:Storage/DOSDrivers` and the manual. The icons are in AROS's PNG
+format (`tools/aros_icons.py`, from the classic ones). `LHA` must be an
+encoder (the `lha` of jca02266); Lhasa only extracts.
 
 ## Layout
 
@@ -98,7 +108,7 @@ gives wrong library calls.
 | `libnfs/` | libnfs 8.1.0, unmodified (see `libnfs/VENDOR.txt`) |
 | `tools/` | `NFSDismount`, `nfsls`, `NotifyTest`, `pktlog-handler` (packet logger used to study DOS behaviour), `nfsprefs_icon.py` (icon of NFSPrefs) |
 | `test/` | AmigaDOS test scripts and mountlists |
-| `dist/` | release files: Aminet readme, Installer script with icon, `OS3/`, `OS4/` and `MOS/` example mountlists with icons |
+| `dist/` | release files: Aminet readme, Installer script with icon, `OS3/`, `OS4/` and `MOS/` example mountlists with icons; for native AROS `Install-AROS`, `NG-nfs-handler-AROS.readme` and `AROS/` |
 
 ## License
 

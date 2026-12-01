@@ -1,0 +1,35 @@
+Short:        NFSv3 client filesystem handler (@ARCH@)
+Author:       VagaPPC (Benedetto Lorello), AROS port: Michele Dipace
+Uploader:     VagaPPC (Benedetto Lorello)
+Type:         comm/net
+Version:      @VERSION@
+Architecture: @ARCH@-aros
+Distribution: Aminet
+Requires:     AROS @ARCH@ (@ABI@), a TCP/IP stack (AROSTCP)
+
+NG-nfs-handler mounts NFS exports from a Linux (or any NFSv3) server as a
+normal AmigaDOS volume. It is a DOS handler: it goes in L:, a mountlist
+mounts it, NFSDismount unmounts it.
+
+This archive is the native AROS build for @ARCH@. There is one archive
+for each AROS processor: x86_64 (ABIv11, AROS One 1.3), i386 (ABI v0,
+AROS One x86) and aarch64 (the native AROS of the Raspberry Pi). AROS 68k
+and ApolloOS use the main archive, with the AmigaOS 3.x files.
+
+TO INSTALL: double-click Install. It checks the processor, asks you to
+accept the licence and copies:
+  L:nfs-handler, C:NFSDismount
+  SYS:Prefs/NFSPrefs, which creates, mounts and unmounts NFS volumes from
+    a window (Zune), lists the exports of a server and writes the
+    mountlist for you
+  SYS:Storage/DOSDrivers/NFS0, an example mountlist (only if there is
+    none)
+  the manual, in English and Italian
+Updating is installing again.
+
+Unmounting works with Wanderer running: the handler removes the volume,
+Wanderer lets it go, and the device goes away. With a Wanderer window of
+the volume still open the volume stays in use: close it and unmount
+again.
+
+The sources are in Source/ (LGPL 2.1, libnfs LGPL 2.1 / BSD).
