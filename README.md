@@ -56,10 +56,13 @@ its icon) and mounts it:
 
 ![NFSPrefs on native AROS](doc/screenshots/aros-nfsprefs.png)
 
-Unmount does not work yet on AROS while Wanderer is running: Wanderer keeps
-a notification on the root of every volume, the handler refuses
-`ACTION_DIE` while a notification is active, and NFSDismount (and NFSPrefs)
-report "object is in use".
+Unmount (NFSDismount, or the Unmount button of NFSPrefs) works with Wanderer
+running. Wanderer keeps a notification on the root of every volume and ends
+it only when the volume icon goes away, so on AROS, when `ACTION_DIE` finds
+no open locks or files but only notifications, the handler removes the volume
+first and answers when the notifications are gone. If a Wanderer window of
+the volume is still open, after a few seconds the volume comes back and the
+unmount is refused ("object is in use"): close the window and try again.
 
 ## Building
 

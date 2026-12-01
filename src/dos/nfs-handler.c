@@ -215,6 +215,17 @@ static void cb_rpc_stats(struct rpc_context *rpc, struct rpc_pdu_stats *d, void 
 }
 
 static LONG                notify_msgs;     /* NotifyMessage non ancora restituiti */
+#ifdef __AROS__
+/* AROS: Wanderer tiene un notify sulla radice di ogni volume e lo chiude
+ * (EndNotify) solo quando l'icona del volume sparisce. Se ACTION_DIE trova
+ * solo notify (nessun lock, nessun file), il volume viene tolto con
+ * l'evento "disco tolto": Wanderer rilegge i volumi e chiude il notify. La
+ * risposta a DIE aspetta che i notify siano finiti; dopo DIE_WAIT_TICKS
+ * battiti il volume torna e DIE viene rifiutato come prima. */
+#define DIE_WAIT_TICKS 3
+static struct DosPacket   *die_wait_pkt;    /* DIE in attesa dei notify */
+static ULONG               die_wait_tick;
+#endif
 static LONG                active_reqs;     /* richieste asincrone in corso */
 static void notify_touch(const char *path);
 
@@ -3512,6 +3523,16 @@ void handler_main(const struct HandlerStartup *hs)
                         busy = kept > 0;
                     }
                 }
+#ifdef __AROS__
+                if (busy && pkt->dp_Type == ACTION_DIE && !numlocks && !numfiles &&
+                    !die_wait_pkt && volnode) {
+                    plog("   DIE: restano solo notify, volume tolto, attesa di EndNotify");
+                    die_wait_pkt = pkt;
+                    die_wait_tick = ticks;
+                    rem_volume();
+                    continue;
+                }
+#endif
                 if (busy) {
                     struct NLock *l;
                     struct NFile *f;
@@ -3534,8 +3555,37 @@ void handler_main(const struct HandlerStartup *hs)
                 }
                 continue;
             }
+#ifdef __AROS__
+            /* in attesa di smontare: niente nuovi oggetti sul volume tolto */
+            if (die_wait_pkt && pkt->dp_Type != ACTION_REMOVE_NOTIFY &&
+                pkt->dp_Type != ACTION_FREE_LOCK && pkt->dp_Type != ACTION_END &&
+                pkt->dp_Type != ACTION_IS_FILESYSTEM && pkt->dp_Type != ACTION_FLUSH) {
+                log_packet(pkt);
+                reply_err(pkt, ERROR_DEVICE_NOT_MOUNTED);
+                continue;
+            }
+#endif
             dispatch(pkt);
         }
+#ifdef __AROS__
+        if (running && die_wait_pkt) {
+            if (!numlocks && !numfiles && !numnotifies && !notify_msgs) {
+                plog("   DIE: notify chiusi, uscita");
+                die_pkt = die_wait_pkt;
+                die_wait_pkt = NULL;
+                running = FALSE;
+            } else if (ticks - die_wait_tick >= DIE_WAIT_TICKS) {
+                struct NNotify *nn;
+                plog("   DIE rifiutato dopo l'attesa: locks=%ld files=%ld notify=%ld",
+                     numlocks, numfiles, numnotifies);
+                for (nn = notifies; nn; nn = nn->next)
+                    plog("     notify %s", nn->path);
+                if (add_volume()) plat_disk_event(TRUE);
+                reply(die_wait_pkt, DOSFALSE, ERROR_OBJECT_IN_USE);
+                die_wait_pkt = NULL;
+            }
+        }
+#endif
     }
 
     /* --- uscita: pulizia che richiede DOS/rete PRIMA di Forbid --- */

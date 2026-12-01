@@ -466,6 +466,18 @@ static void do_unmount(void)
     rc = run_cmd(cmd);
     list_refresh(dev);
     busy(FALSE);
+#ifdef __AROS__
+    /* the handler waits a few seconds for Wanderer to let the volume go;
+     * an open drawer window of the volume keeps it in use */
+    if (rc == RETURN_WARN && dev_mounted(dev)) {
+        static char msg[700];
+        sprintf(msg, "%s: is still in use.\n\n"
+                     "Close the Wanderer windows of the volume and the programs\n"
+                     "using it, then try again.\n\n%s", dev, cmdout);
+        ask("*OK", msg);
+        return;
+    }
+#endif
     if (rc != 0) report(sysid == SYS_OS4 ? "Dismount" : "NFSDismount", rc);
 }
 
