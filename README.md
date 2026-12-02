@@ -5,7 +5,7 @@ a Linux server) as a normal AmigaDOS volume: put `nfs-handler` in `L:`, mount
 it with a mountlist, unmount it with `NFSDismount` (AmigaOS 3.x, MorphOS) or
 `C:Dismount` (AmigaOS 4.1).
 
-**Status: 1.1.2.** Works on AmigaOS 3.x (68020+), AmigaOS 4.1, MorphOS and AROS
+**Status: 1.2.0.** Works on AmigaOS 3.x (68020+), AmigaOS 4.1, MorphOS and AROS
 68k / ApolloOS (with the AmigaOS 3.x binary).
 Verified on a Vampire V4 with Roadshow, in Amiberry, on an
 AmigaOne X5000 (AmigaOS 4.1 FE, clib4), on a Mac mini G4 (MorphOS 3.21) and
@@ -18,6 +18,9 @@ Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
 - NFSv3 over TCP, based on [libnfs](https://github.com/sahlberg/libnfs) 8.1.0
   (vendored, unmodified)
 - read/write: files, directories, rename, delete, protection, dates, links
+- Amiga protection bits (HSPA), comments and dates kept in `.uaem` and
+  `_UAEFSDB.___` files, compatible with WinUAE, FS-UAE, Amiberry and E-UAE
+- time zone with daylight saving time per date (POSIX `TZ`, or the system's)
 - case-insensitive names (optional), Latin-1 ⇄ UTF-8 name conversion with
   reversible `%XX` escapes
 - DOS notification (StartNotify) by polling
