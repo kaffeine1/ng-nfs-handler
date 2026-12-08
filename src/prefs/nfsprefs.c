@@ -78,6 +78,9 @@
 #include "core.h"
 #include "exports.h"
 #include "about_art.h"
+#ifdef __AROS__
+#include "aros_art.h"           /* logo of kaffeine, who keeps the AROS version */
+#endif
 
 #if !defined(IPTR) && !defined(__AROS__)   /* AROS: a typedef, 64 bits on x86_64 */
 #define IPTR ULONG
@@ -718,10 +721,17 @@ static void do_about(void)
     static char ver[80];
     Object *logo = NULL, *ok, *bt;
     if (w_about) { DoMethod(w_about, MUIM_Window_ToFront); return; }
+#ifdef __AROS__
+    /* native AROS version: logo of kaffeine, 16 greys (colour 0 transparent) */
+    if (screen_depth() >= 4)
+        logo = picture(klogo_body, klogo_colors, KLOGO_W, KLOGO_H, KLOGO_DEPTH,
+                       0, 2, 0);
+#else
     /* the logo has 256 colours: on a screen with fewer it is unreadable */
     if (screen_depth() >= 8)
         logo = picture(logo_body, logo_colors, LOGO_W, LOGO_H, LOGO_DEPTH,
                        LOGO_COMPRESSION, LOGO_MASKING, -1);
+#endif
     scopy(ver, verstag + 6, sizeof(ver));          /* without "$VER: " */
     bt = mkbutton("Special _Boing Thanks");
     w_about = WindowObject,
@@ -735,9 +745,16 @@ static void do_about(void)
             Child, ctext(ver),
             Child, ctext("volumes of NG-nfs-handler"),
             Child, ctext("by \33bVagaPPC\33n (Benedetto Lorello)"),
+#ifdef __AROS__
+            Child, ctext("native AROS version by \33bkaffeine\33n (Michele Dipace)"),
+            Child, ctext("GNU Lesser General Public License 2.1"),
+            Child, ctext("Mail: michele.dipace@kaffeine.net"),
+            Child, ctext("Ko-fi: https://ko-fi.com/kaffeine1"),
+#else
             Child, ctext("GNU Lesser General Public License 2.1"),
             Child, ctext("Mail: vagappc@yahoo.it"),
             Child, ctext("Ko-fi: https://ko-fi.com/vagappc"),
+#endif
             Child, HGroup, Child, HSpace(0), Child, bt, Child, HSpace(0), End,
             Child, ok_row(&ok),
             End,
