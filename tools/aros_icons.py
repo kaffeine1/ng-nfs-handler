@@ -192,7 +192,7 @@ def main(argv):
         return 1
     dest = argv[1]
     os.makedirs(dest, exist_ok=True)
-    n, s = classic(os.path.join(ROOT, 'dist/Install-NG-nfs-handler.info'))
+    n, s = classic(os.path.join(ROOT, 'dist/Install-nfs-handler.info'))
     # IconX runs Install in the package's drawer; its window shows any
     # message for a few seconds and then closes
     write(dest, 'Install.info', n, s,

@@ -81,6 +81,7 @@
 #ifdef __AROS__
 #include "aros_art.h"           /* logo of kaffeine, who keeps the AROS version */
 #endif
+#include "version.h"          /* PKG_VERSION, da src/dos (-Isrc/dos) */
 
 #if !defined(IPTR) && !defined(__AROS__)   /* AROS: a typedef, 64 bits on x86_64 */
 #define IPTR ULONG
@@ -99,7 +100,7 @@
 #define VSTR2(x) #x
 #define VSTR(x)  VSTR2(x)
 static const char verstag[] __attribute__((used)) =
-    "$VER: NFSPrefs 0.5 build " VSTR(BUILD_NUM) " (" BUILD_DATE ")";
+    "$VER: NFSPrefs 0.6 build " VSTR(BUILD_NUM) " (" BUILD_DATE ")";
 
 extern struct ExecBase *SysBase;
 
@@ -743,7 +744,7 @@ static void do_about(void)
             logo ? Child : TAG_IGNORE, (IPTR)logo,
             Child, ctext("\33bNFSPrefs"),
             Child, ctext(ver),
-            Child, ctext("volumes of NG-nfs-handler"),
+            Child, ctext("Version: NG-nfs-handler " PKG_VERSION),
             Child, ctext("by \33bVagaPPC\33n (Benedetto Lorello)"),
 #ifdef __AROS__
             Child, ctext("native AROS version by \33bkaffeine\33n (Michele Dipace)"),

@@ -5,7 +5,7 @@ a Linux server) as a normal AmigaDOS volume: put `nfs-handler` in `L:`, mount
 it with a mountlist, unmount it with `NFSDismount` (AmigaOS 3.x, MorphOS) or
 `C:Dismount` (AmigaOS 4.1).
 
-**Status: 1.2.4.** Works on AmigaOS 3.x (68020+), AmigaOS 4.1, MorphOS and AROS
+**Status: 1.2.5.** Works on AmigaOS 3.x (68020+), AmigaOS 4.1, MorphOS and AROS
 68k / ApolloOS (with the AmigaOS 3.x binary).
 Verified on a Vampire V4 with Roadshow, in Amiberry, on an
 AmigaOne X5000 (AmigaOS 4.1 FE, clib4), on a Mac mini G4 (MorphOS 3.21) and
@@ -73,7 +73,8 @@ Cross-compiled on Linux. AmigaOS 3.x: [bebbo's amiga-gcc](https://github.com/beb
 (m68k-amigaos-gcc 6.5), set `M68K_PREFIX` if it is not in the default location.
 AmigaOS 4.1: adtools ppc-amigaos-gcc with the clib4 SDK, set `OS4_SDK` if needed.
 MorphOS: ppc-morphos-gcc built from [AmigaPorts](https://github.com/AmigaPorts/ppc-morphos-gcc)
-with the official SDK, set `MOS_PREFIX` if it is not in `/opt/ppc-morphos`.
+with the official SDK, set `MOS_PREFIX` if needed.
+The default toolchain paths come from `$(AMIGA_CROSS)/env.mk`.
 AROS (native): the `<arch>-aros-gcc` crosstools made by an AROS build, with
 `AROS_ARCH` = `i386`, `x86_64` or `aarch64`. `AROS_TOOLCHAIN` is the directory
 of the compiler (if it is not in the `PATH`), `AROS_SDK` the `Development`
@@ -87,7 +88,7 @@ gives wrong library calls.
     make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=/path/to/AROS/Development
                                # build/aros-x86_64/: nfs-handler, NFSDismount, NFSPrefs
                                # (also i386, aarch64; "handler" for the handler only)
-    make dist                  # build/NG-nfs-handler.lha: OS3, OS4, MorphOS binaries, docs, sources
+    make dist                  # build/nfs-handler_<version>.lha: OS3, OS4, MorphOS binaries, docs, sources
     make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=... LHA=/path/to/lha dist-aros
                                # build/NG-nfs-handler-AROS-x86_64.lha (also i386, aarch64)
 
