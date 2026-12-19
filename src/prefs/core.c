@@ -405,11 +405,14 @@ static const char *default_stack(void)
 const char *write_mountlist(const char *path, const Config *c)
 {
     static char text[1400];
-    char st[600];
+    char st[600], hq[260];
     BPTR fh;
     LONG len;
 
     make_startup(c, st, sizeof(st));
+    /* a handler in a drawer (AROS package) has a full path, whose volume
+     * name may hold spaces ("RAM Disk:"): then in double quotes */
+    sprintf(hq, strchr(handler_path, ' ') ? "\"%s\"" : "%s", handler_path);
     sprintf(text,
         "/* NG-nfs-handler mountlist, written by NFSPrefs (%s).\n"
         " * Mount it with \"Mount <device>:\" or by double-clicking its icon.\n"
@@ -422,7 +425,7 @@ const char *write_mountlist(const char *path, const Config *c)
         "GlobVec   = -1\n"
         "Activate  = 1\n"
         "Startup   = \"%s\"\n",
-        sysname[sysid], handler_path, c->stack[0] ? c->stack : default_stack(),
+        sysname[sysid], hq, c->stack[0] ? c->stack : default_stack(),
         c->pri[0] ? c->pri : "5", st);
     if (!(fh = Open((STRPTR)path, MODE_NEWFILE))) return "Cannot write the mountlist";
     len = strlen(text);
