@@ -498,7 +498,7 @@ static void do_mount(void)
 
 static void do_unmount(void)
 {
-    static char cmd[128];
+    static char cmd[320];
     static Config c;
     char dev[32];
     BOOL boot;
@@ -507,7 +507,7 @@ static void do_unmount(void)
     form_read(dev, &boot, &c);
     if (!dev[0] || !dev_mounted(dev)) { ask("*OK", "This device is not mounted."); return; }
     if (sysid == SYS_OS4) sprintf(cmd, "C:Dismount %s:", dev);
-    else                  sprintf(cmd, "NFSDismount %s:", dev);
+    else                  sprintf(cmd, "\"%s\" %s:", dismount_path, dev);
     busy(TRUE);
     rc = run_cmd(cmd);
     list_refresh(dev);
@@ -1057,13 +1057,13 @@ static void startup_checks(void)
     struct Library *sock;
     static char msg[400];
     msg[0] = 0;
-    if (!exists("L:nfs-handler"))
+    if (!exists(handler_path))
         cat(msg, sizeof(msg), "L:nfs-handler not found: install NG-nfs-handler first,\n"
                               "or Mount will fail.\n");
     if ((sock = OpenLibrary((STRPTR)"bsdsocket.library", 0))) CloseLibrary(sock);
     else cat(msg, sizeof(msg), "bsdsocket.library is not available: start your TCP/IP\n"
                                "stack before mounting.\n");
-    if (sysid != SYS_OS4 && !exists("C:NFSDismount"))
+    if (sysid != SYS_OS4 && !exists(dismount_path) && !exists("C:NFSDismount"))
         cat(msg, sizeof(msg), "C:NFSDismount not found: Unmount will not work.\n");
     if (msg[0]) ask("*Continue", msg);
 }
@@ -1198,6 +1198,7 @@ static int real_main(void)
     sysid = detect_system();
     dlog("system: %s, exec %ld, MUI %ld", sysname[sysid],
          (long)SysBase->LibNode.lib_Version, (long)MUIMasterBase->lib_Version);
+    find_tools();
     dlog("stack: task %lu, process %lu, cli %lu, swapped to %lu: %s",
          st_task, st_proc, st_cli, (ULONG)STACK_WANT, st_swapped ? "yes" : "no");
 

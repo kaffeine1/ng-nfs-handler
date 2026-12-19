@@ -55,6 +55,10 @@ void dlog(const char *fmt, ...);
 
 int   detect_system(void);
 BOOL  exists(const char *path);
+
+/* where the handler and NFSDismount are (find_tools() at startup) */
+extern char handler_path[256], dismount_path[256];
+void  find_tools(void);
 BOOL  ieq(const char *a, const char *b);
 void  scopy(char *d, const char *s, size_t n);
 char *trim(char *s);

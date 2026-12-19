@@ -49,6 +49,12 @@ typedef LONG socklen_t;           /* l'SDK MorphOS (libnix) non lo definisce */
 #undef TCP_KEEPIDLE
 #undef TCP_KEEPINTVL
 #undef TCP_KEEPCNT
+/* AROS master (x86_64 ABIv1, Raspberry dal 24.11.2026): sys/socket.h mostra
+ * MSG_DONTWAIT solo con __BSD_VISIBLE; valore di AROSTCP, come negli SDK
+ * precedenti */
+#ifndef MSG_DONTWAIT
+#define MSG_DONTWAIT 0x00000080
+#endif
 #endif
 
 #ifndef IFNAMSIZ                  /* MorphOS: net/if.h non incluso */

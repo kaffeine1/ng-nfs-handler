@@ -87,6 +87,36 @@ BOOL exists(const char *path)
     return TRUE;
 }
 
+/* L:nfs-handler and C:NFSDismount. On AROS, when they are not there, the
+ * copies in NFSPrefs' own drawer (L/ and C/ beside it), by their full path:
+ * an arospkg package installs the whole drawer in SYS:Packages and nothing
+ * in L: or C: */
+char handler_path[256] = "L:nfs-handler";
+char dismount_path[256] = "NFSDismount";
+
+#ifdef __AROS__
+static void in_progdir(char *out, const char *sys, const char *rel)
+{
+    char buf[256];
+    BPTR l;
+    if (exists(sys)) return;
+    if (!(l = Lock((STRPTR)"PROGDIR:", ACCESS_READ))) return;
+    if (NameFromLock(l, (STRPTR)buf, sizeof(buf)) &&
+        AddPart((STRPTR)buf, (STRPTR)rel, sizeof(buf)) && exists(buf))
+        scopy(out, buf, 256);
+    UnLock(l);
+}
+#endif
+
+void find_tools(void)
+{
+#ifdef __AROS__
+    in_progdir(handler_path, "L:nfs-handler", "L/nfs-handler");
+    in_progdir(dismount_path, "C:NFSDismount", "C/NFSDismount");
+#endif
+    dlog("handler %s, dismount %s", handler_path, dismount_path);
+}
+
 /* same detection as the Installer script */
 int detect_system(void)
 {
@@ -374,7 +404,7 @@ static const char *default_stack(void)
 /* write the mountlist; returns NULL or an error message */
 const char *write_mountlist(const char *path, const Config *c)
 {
-    static char text[1024];
+    static char text[1400];
     char st[600];
     BPTR fh;
     LONG len;
@@ -386,13 +416,13 @@ const char *write_mountlist(const char *path, const Config *c)
         " * The Startup string MUST stay inside double quotes.\n"
         " * All options: see the NG-nfs-handler documentation.\n"
         " */\n"
-        "Handler   = L:nfs-handler\n"
+        "Handler   = %s\n"
         "StackSize = %s\n"
         "Priority  = %s\n"
         "GlobVec   = -1\n"
         "Activate  = 1\n"
         "Startup   = \"%s\"\n",
-        sysname[sysid], c->stack[0] ? c->stack : default_stack(),
+        sysname[sysid], handler_path, c->stack[0] ? c->stack : default_stack(),
         c->pri[0] ? c->pri : "5", st);
     if (!(fh = Open((STRPTR)path, MODE_NEWFILE))) return "Cannot write the mountlist";
     len = strlen(text);

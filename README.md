@@ -10,7 +10,8 @@ it with a mountlist, unmount it with `NFSDismount` (AmigaOS 3.x, MorphOS) or
 Verified on a Vampire V4 with Roadshow, in Amiberry, on an
 AmigaOne X5000 (AmigaOS 4.1 FE, clib4), on a Mac mini G4 (MorphOS 3.21) and
 on ApolloOS (AROS 68k) on a Vampire V4.
-Native AROS builds (i386 ABIv0, x86_64 ABIv11, aarch64) tested in QEMU, see
+Native AROS builds (i386 ABIv0, x86_64 ABIv11, x86_64 ABIv1, aarch64 for
+AROS built before and from 2026-11-24) tested in QEMU, see
 [Native AROS](#native-aros) and [Building](#building).
 
 ## Features
@@ -80,7 +81,12 @@ AROS (native): the `<arch>-aros-gcc` crosstools made by an AROS build, with
 of the compiler (if it is not in the `PATH`), `AROS_SDK` the `Development`
 (or `Developer`) drawer of the AROS release the handler will run on: the
 SDK must match the system (ABIv0 for i386, ABIv11 for x86_64), mixing them
-gives wrong library calls.
+gives wrong library calls. `AROS_LANE` builds a variant of the same
+processor in its own `build/aros-<lane>` drawer and archive: `x86_64-v1`
+for x86_64 ABIv1 (current AROS, AROS.games), with the crosstools of an AROS
+master build and no `AROS_SDK`, and `aarch64-new` for the Raspberry Pi with
+AROS built from 2026-11-24 (`struct Task` lost `tc_SpinLock` then), with
+`AROS_SDK` the `Developer` drawer of such a build.
 
     make                       # build/os3/: nfs-handler, NFSDismount, nfsls, NotifyTest, NFSPrefs
     make PLATFORM=os4 handler  # build/os4/nfs-handler
@@ -91,6 +97,8 @@ gives wrong library calls.
     make dist                  # build/nfs-handler_<version>.lha: OS3, OS4, MorphOS binaries, docs, sources
     make PLATFORM=aros AROS_ARCH=x86_64 AROS_SDK=... LHA=/path/to/lha dist-aros
                                # build/NG-nfs-handler-AROS-x86_64.lha (also i386, aarch64)
+    make PLATFORM=aros AROS_ARCH=aarch64 AROS_LANE=aarch64-new AROS_SDK=... dist-aros
+                               # build/NG-nfs-handler-AROS-aarch64-new.lha (also x86_64-v1)
 
 The native AROS archives have one processor each, as EdgeSnap's. Their
 `Install` is a Shell script (`dist/Install-AROS`) that its icon runs through
@@ -99,6 +107,12 @@ IconX: it checks the processor, asks to accept the licence and copies
 in `SYS:Storage/DOSDrivers` and the manual. The icons are in AROS's PNG
 format (`tools/aros_icons.py`, from the classic ones). `LHA` must be an
 encoder (the `lha` of jca02266); Lhasa only extracts.
+
+The same drawer works without installing it, as the AROS package manager
+(arospkg) puts it in `SYS:Packages`: when `L:nfs-handler` or
+`C:NFSDismount` is missing, NFSPrefs uses the copies in its own drawer
+(`L/` and `C/` beside it) and writes the full path of the handler in the
+mountlists it saves.
 
 ### Building on the Amiga
 

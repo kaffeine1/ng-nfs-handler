@@ -81,7 +81,11 @@ ifeq ($(PLATFORM),aros)
 AROS_ARCH      ?= x86_64
 AROS_TOOLCHAIN ?=
 AROS_SDK       ?=
-BUILD       := build/aros-$(AROS_ARCH)
+# AROS_LANE: variante dello stesso processore, con la sua cartella e il suo
+# archivio. x86_64-v1 = x86_64 ABIv1 (AROS master, AROS.games); aarch64-new =
+# Raspberry Pi con AROS dal 24.11.2026 (struct Task senza tc_SpinLock).
+AROS_LANE      ?= $(AROS_ARCH)
+BUILD       := build/aros-$(AROS_LANE)
 AROS_TOOL    = $(firstword $(wildcard $(AROS_TOOLCHAIN)/bin/$(AROS_ARCH)-aros-$(1) \
                                       $(AROS_TOOLCHAIN)/$(AROS_ARCH)-aros-$(1)) \
                            $(AROS_ARCH)-aros-$(1))
@@ -410,17 +414,23 @@ dist: distdir
 # -------------------------------------------------------------- dist-aros --
 # Archivio per AROS nativo, uno per processore (come EdgeSnap): 
 #   make PLATFORM=aros AROS_ARCH=x86_64 AROS_TOOLCHAIN=... AROS_SDK=... dist-aros
-#   -> build/NG-nfs-handler-AROS-x86_64.lha (anche i386, aarch64)
+#   -> build/NG-nfs-handler-AROS-x86_64.lha (anche i386, aarch64; con
+#   AROS_LANE=x86_64-v1 o aarch64-new le varianti per AROS master)
 # Install e' uno script Shell (dist/Install-AROS) che l'icona fa partire con
 # IconX: l'Installer di AROS (43.3) non copia nulla. Icone nel formato PNG
 # di AROS (tools/aros_icons.py): quelle classiche AROS le legge male.
 # LHA deve saper creare gli archivi (lha di jca02266; Lhasa estrae soltanto).
 LHA ?= lha
 ifeq ($(PLATFORM),aros)
-DA_TOP     := build/dist-aros-$(AROS_ARCH)
+DA_TOP     := build/dist-aros-$(AROS_LANE)
 DA_DIR     := $(DA_TOP)/NG-nfs-handler
 DA_VERSION := $(shell sed -n 's/.*PKG_VERSION "\([0-9.]*\)".*/\1/p' src/dos/version.h)
-DA_ABI     := $(if $(filter x86_64,$(AROS_ARCH)),ABIv11,$(if $(filter i386,$(AROS_ARCH)),ABI v0,Raspberry Pi))
+DA_ABI_x86_64      := ABIv11
+DA_ABI_x86_64-v1   := ABIv1
+DA_ABI_i386        := ABI v0
+DA_ABI_aarch64     := Raspberry Pi, AROS built before 2026-11-24
+DA_ABI_aarch64-new := Raspberry Pi, AROS built from 2026-11-24
+DA_ABI     := $(DA_ABI_$(AROS_LANE))
 DA_SUBST    = sed -e 's/@ARCH@/$(AROS_ARCH)/g' -e 's/@VERSION@/$(DA_VERSION)/g' -e 's/@ABI@/$(DA_ABI)/g'
 
 dist-aros: all
@@ -448,9 +458,9 @@ dist-aros: all
 	git archive HEAD -- Makefile README.md COPYING src tools libnfs test doc dist | \
 	    tar -x -C $(DA_DIR)/Source
 	rm -rf $(DA_TOP)/icons
-	rm -f build/NG-nfs-handler-AROS-$(AROS_ARCH).lha
-	cd $(DA_TOP) && $(LHA) -aq ../NG-nfs-handler-AROS-$(AROS_ARCH).lha NG-nfs-handler NG-nfs-handler.info
-	@echo "Creato build/NG-nfs-handler-AROS-$(AROS_ARCH).lha"
+	rm -f build/NG-nfs-handler-AROS-$(AROS_LANE).lha
+	cd $(DA_TOP) && $(LHA) -aq ../NG-nfs-handler-AROS-$(AROS_LANE).lha NG-nfs-handler NG-nfs-handler.info
+	@echo "Creato build/NG-nfs-handler-AROS-$(AROS_LANE).lha"
 endif
 
 clean:

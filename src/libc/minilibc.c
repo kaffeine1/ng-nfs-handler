@@ -514,6 +514,20 @@ const unsigned short int * const * const __ctype_b_ptr = &mini_ctype_b_p;
 const unsigned char * const * const __ctype_toupper_ptr = &mini_ctype_up_p;
 const unsigned char * const * const __ctype_tolower_ptr = &mini_ctype_lo_p;
 
+/* AROS master (dal 2026): le inline di ctype chiedono prima il locale del
+ * thread a posixc.library con __crt_curlocale(); nessun locale = tabelle
+ * qui sopra */
+#if defined(__has_include)
+#if __has_include(<aros/posixc/ctype.h>)
+#include <aros/types/locale_t.h>
+#undef __crt_curlocale
+locale_t __crt_curlocale(void)
+{
+    return (locale_t)0;
+}
+#endif
+#endif
+
 static void mini_ctype_init(void)
 {
     int c;
