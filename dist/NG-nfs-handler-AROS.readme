@@ -5,7 +5,7 @@ Type:         comm/net
 Version:      @VERSION@
 Architecture: @ARCH@-aros
 Distribution: Aminet
-Requires:     AROS @ARCH@ (@ABI@), a TCP/IP stack (AROSTCP)
+Requires:     AROS @ARCH@ (@ABI@) with AROSTCP
 
 NG-nfs-handler mounts NFS exports from a Linux (or any NFSv3) server as a
 normal AmigaDOS volume. It is a DOS handler: it goes in L:, a mountlist

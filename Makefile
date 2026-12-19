@@ -428,8 +428,8 @@ DA_VERSION := $(shell sed -n 's/.*PKG_VERSION "\([0-9.]*\)".*/\1/p' src/dos/vers
 DA_ABI_x86_64      := ABIv11
 DA_ABI_x86_64-v1   := ABIv1
 DA_ABI_i386        := ABI v0
-DA_ABI_aarch64     := Raspberry Pi, AROS built before 2026-11-24
-DA_ABI_aarch64-new := Raspberry Pi, AROS built from 2026-11-24
+DA_ABI_aarch64     := Raspberry Pi, AROS before 2026-11-24
+DA_ABI_aarch64-new := Raspberry Pi, AROS from 2026-11-24
 DA_ABI     := $(DA_ABI_$(AROS_LANE))
 DA_SUBST    = sed -e 's/@ARCH@/$(AROS_ARCH)/g' -e 's/@VERSION@/$(DA_VERSION)/g' -e 's/@ABI@/$(DA_ABI)/g'
 
